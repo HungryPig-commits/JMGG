@@ -56,11 +56,12 @@ def weights(c, seg, p, v):
     if isinstance(p['bone'], str): return {p['bone']: 1.0}
     w = {b: 1/(segdist(v, *seg[b])+.012)**p['power'] for b in p['bone']}; s = sum(w.values()); return {b: x/s for b, x in w.items()}
 
-def reshape(c, st):
+def reshape(c, st, fn=None):
     if not st: return
     bx, by = st['body']; k = st['thick']
     def scale(n):
         b = n.split('.')[0]
+        if fn: return fn(b)
         if b == 'Root': return V((1, 1, 1))
         if b in ('Head', 'Hair1'): return V(st['head'])
         if b in ('UpperLeg', 'LowerLeg'): return V((k, k, st['leg']))
