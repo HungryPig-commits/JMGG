@@ -9,7 +9,7 @@ namespace JMGG
     {
         static readonly KeyCode[] SkillKeys = { KeyCode.Q, KeyCode.W, KeyCode.E, KeyCode.R, KeyCode.T };
         Spec spec; Match match; Player me; Hud hud; WorldView view; Menu menu; Camera cam;
-        float pending, zoom = 21, fight, moveRepeat; int aiming = -1; Vector3 look; bool paused, ended; float beforePause = 1;
+        float pending, zoom = 30, fight, moveRepeat; int aiming = -1; Vector3 look; bool paused, ended; float beforePause = 1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { new GameObject("JMGG").AddComponent<GameRunner>(); }
@@ -49,7 +49,7 @@ namespace JMGG
         void MoveCamera(float alpha)
         {
             var at = Art.World(V2.Lerp(me.prev, me.pos, alpha)); look = (look - at).magnitude > 12 ? at : Vector3.Lerp(look, at, 1 - Mathf.Exp(-10 * Time.deltaTime));
-            if (!paused) zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y * 1.4f, 12, 30); var rot = Quaternion.Euler(56, 0, 0); var shake = SkillEffectPlayer.Shake * Time.timeScale;
+            if (!paused) zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y * 2f, 14, 44); var rot = Quaternion.Euler(56, 0, 0); var shake = SkillEffectPlayer.Shake * Time.timeScale;
             // 전투 때는 뒤로 물러나 위에서 내려오는 적과 보스가 안내판에 가리지 않게 한다
             fight = Mathf.MoveTowards(fight, match.InPrep ? 0 : 1, Time.deltaTime * 1.5f);
             cam.transform.SetPositionAndRotation(look + Vector3.up + Vector3.forward * (4 * fight) - rot * Vector3.forward * (zoom + 6 * fight) + new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake), 0), rot);
