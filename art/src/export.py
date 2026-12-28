@@ -3,6 +3,7 @@ import sys, os; sys.path.insert(0, __file__.rsplit('/', 1)[0])
 import chars, anims
 from kit import *
 n, out = sys.argv[1], sys.argv[2]; d = f'{out}/{n}'; os.makedirs(d, exist_ok=True)
+if len(sys.argv) > 3: import dummy; chars = type('X', (), dict(BUILD=dummy.BUILD, IDLE=chars.IDLE))
 c, opt = chars.BUILD[n](); arm, ob, img = finalize(c, **opt)
 img.filepath_raw = f'{d}/{n}_Palette.png'; img.file_format = 'PNG'; img.save(); img.source = 'FILE'; img.filepath = f'{d}/{n}_Palette.png'
 acts = anims.bake(arm, n)

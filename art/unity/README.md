@@ -14,3 +14,10 @@
 - `Scripts`: `SkillEffectPlayer.Play("Falconer_Q", transform)`으로 이펙트 재생
 
 이펙트는 보이는 것만 담당합니다. 피해, 대기시간, 군중제어 판정은 들어 있지 않습니다.
+
+## 나중에 진짜 모델로 바꾸기
+`JMGG-Placeholder-Unity.zip`의 캐릭터는 직업군 색(딜러 빨강, 탱커 파랑, 서포터 초록)만 입힌 임시 모델입니다.
+1. 새 FBX를 `Characters/캐릭터/캐릭터.fbx`에 같은 이름으로 덮어씁니다. 색 텍스처는 `캐릭터_Palette.png` 자리에 넣습니다.
+2. 동작 이름은 Idle, Run, Attack, Skill, Ultimate, Death로 맞춥니다.
+3. 메뉴에서 **JMGG > 캐릭터 프리팹 만들기**를 다시 누릅니다.
+재질이 여러 장의 텍스처를 쓰는 모델이면 만들어진 재질(`_Main.mat` 등)에 직접 연결해 주세요. 스킬 이펙트는 모델과 따로 움직이므로 그대로 쓸 수 있습니다.

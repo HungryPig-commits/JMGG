@@ -1,10 +1,10 @@
-"""유니티에 넣을 폴더를 만들고 zip으로 묶음: python pack.py 출력폴더"""
+"""유니티에 넣을 폴더를 만들고 zip으로 묶음: python pack.py 출력폴더 [placeholder]"""
 import sys, os, json, shutil, re, zipfile
-H = os.path.dirname(os.path.abspath(__file__)); A = os.path.dirname(H); O = sys.argv[1]; R = f'{O}/Assets/JMGG'; N = 'Falconer Swiftblade Alchemist Bulwark Gladiator Bard'.split()
+H = os.path.dirname(os.path.abspath(__file__)); A = os.path.dirname(H); O = sys.argv[1]; SRC = sys.argv[2] if len(sys.argv) > 2 else 'characters'; ZIP = 'JMGG-Placeholder-Unity' if SRC == 'placeholder' else 'JMGG-Characters-Unity'; R = f'{O}/Assets/JMGG'; N = 'Falconer Swiftblade Alchemist Bulwark Gladiator Bard'.split()
 shutil.rmtree(R, ignore_errors=True); shutil.copytree(f'{H}/JMGG', R)
 for n in N:
-    os.makedirs(f'{R}/Characters/{n}'); [shutil.copy(f'{A}/characters/{n}/{f}', f'{R}/Characters/{n}/') for f in (f'{n}.fbx', f'{n}_Palette.png')]
-os.makedirs(f'{R}/Icons/Portraits'); [shutil.copy(f'{A}/icons/{f}', f'{R}/Icons/') for f in os.listdir(f'{A}/icons')]; [shutil.copy(f'{A}/characters/{n}/{n}_portrait.png', f'{R}/Icons/Portraits/') for n in N]
+    os.makedirs(f'{R}/Characters/{n}'); [shutil.copy(f'{A}/{SRC}/{n}/{f}', f'{R}/Characters/{n}/') for f in (f'{n}.fbx', f'{n}_Palette.png')]
+os.makedirs(f'{R}/Icons/Portraits'); [shutil.copy(f'{A}/icons/{f}', f'{R}/Icons/') for f in os.listdir(f'{A}/icons')]; [shutil.copy(f'{A}/{SRC}/{n}/{n}_portrait.png', f'{R}/Icons/Portraits/') for n in N]
 shutil.copytree(f'{A}/effects/textures', f'{R}/Resources/JMGG/FX')
 v3 = lambda a: dict(x=a[0], y=a[1], z=a[2]); v2 = lambda a: dict(x=a[0], y=a[1])
 def color(h): return dict(r=int(h[1:3], 16)/255, g=int(h[3:5], 16)/255, b=int(h[5:7], 16)/255, a=1)
@@ -39,6 +39,6 @@ json.dump(dict(effects=out), open(f'{R}/Resources/JMGG/effects.json', 'w'), ensu
 cs = open(f'{H}/JMGG/Scripts/SkillEffectData.cs').read(); names = set(re.findall(r'\b(\w+)\s*(?=[,;])', cs)); used = set().union(*(p.keys() for d in out for p in d['fx']), *(d.keys() for d in out)); assert used <= names, used-names
 tex = {t for d in out for p in d['fx'] for t in [p['tex']]+p.get('frames', []) if t}; assert all(os.path.exists(f'{R}/Resources/JMGG/FX/{t}.png') for t in tex); assert {a['clip'] for d in out for a in d['anims']} <= {'Idle', 'Run', 'Attack', 'Skill', 'Ultimate', 'Death'}
 shutil.copy(f'{H}/README.md', f'{R}/README.md')
-with zipfile.ZipFile(f'{O}/JMGG-Characters-Unity.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(f'{O}/{ZIP}.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     for r, _, fs in os.walk(f'{O}/Assets'): [z.write(os.path.join(r, f), os.path.relpath(os.path.join(r, f), O)) for f in fs]
-print('PACK', len(out), 'effects', len(tex), 'textures', os.path.getsize(f'{O}/JMGG-Characters-Unity.zip')//1024, 'KB')
+print('PACK', len(out), 'effects', len(tex), 'textures', os.path.getsize(f'{O}/{ZIP}.zip')//1024, 'KB')
