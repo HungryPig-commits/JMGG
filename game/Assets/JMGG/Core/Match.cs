@@ -32,7 +32,7 @@ namespace JMGG.Core
         class SpawnPlan { public float at; public string mob; public int side; }
         readonly List<Task> tasks = new List<Task>();
         readonly List<SpawnPlan> plan = new List<SpawnPlan>();
-        readonly List<(float at, Player owner, int pack)> packQueue = new List<(float, Player, int)>();
+        readonly List<(float at, Player owner, int camp, int slot)> huntQueue = new List<(float, Player, int, int)>();
         int nextId = 1, channelId; bool warned;
         float hpCurve, atkCurve, diffHp, diffAtk;
 
@@ -77,7 +77,7 @@ namespace JMGG.Core
             switch (phase)
             {
                 case Phase.Prep:
-                    TickPacks();
+                    TickZones();
                     if (!warned && TimeLeft <= Rules.GatherWarning) { warned = true; Say("잠시 뒤 거점으로 모입니다"); }
                     bool all = true; foreach (var p in players) all &= p.ready;
                     if (now >= phaseEnd || all) BeginFight();
@@ -99,7 +99,7 @@ namespace JMGG.Core
         void ClearField()
         {
             foreach (var e in enemies) e.dead = true;
-            enemies.Clear(); shots.Clear(); walls.Clear(); fields.Clear(); telegraphs.Clear(); tasks.Clear(); plan.Clear(); packQueue.Clear(); boss = null; core.ClearBuffs();
+            enemies.Clear(); shots.Clear(); walls.Clear(); fields.Clear(); telegraphs.Clear(); tasks.Clear(); plan.Clear(); huntQueue.Clear(); boss = null; core.ClearBuffs();
             foreach (var p in players) { p.marked = null; p.focus = null; p.channel = 0; p.holdUntil = 0; p.dashEnd = 0; p.hasMove = false; p.ready = false; p.ClearBuffs(); }
         }
 
@@ -108,7 +108,7 @@ namespace JMGG.Core
         void BeginPrep()
         {
             ClearField(); warned = false; SetPhase(Phase.Prep, spec.PrepSeconds(stage));
-            foreach (var p in players) { Place(p, p.Home); for (int i = 0; i < Rules.Packs; i++) SpawnPack(p, i); }
+            foreach (var p in players) { Place(p, p.Home); FillCamps(p, 0); }
         }
 
         void BeginFight()
@@ -176,34 +176,44 @@ namespace JMGG.Core
         void End(bool win) { if (!win) Record(); SetPhase(win ? Phase.Victory : Phase.Defeat, 0); }
 
         // ---------- 본인 구역 ----------
-        void SpawnPack(Player p, int pack)
+        /// <summary>몬스터가 나오는 고정된 자리. 구역의 왼쪽 위, 위, 오른쪽 위에 있다.</summary>
+        public V2 CampPos(Player p, int camp) => p.Home + V2.FromAngle((camp - (spec.camps - 1) / 2f) * 75) * Rules.CampDistance;
+        public V2 SpringPos(Player p) => p.Home + new V2(0, -7);
+        public Spec.Mob HuntMob(Player p) => spec.hunt[p.huntStage - 1];
+
+        /// <summary>사냥 스테이지를 고른다. 지금 있던 몬스터는 보상 없이 사라지고 잠시 뒤 새 몬스터가 나온다.</summary>
+        public void ChooseHunt(Player p, int huntStage)
         {
-            // 마리 수의 비율이 표와 같아지도록, 무리를 고를 확률은 비율을 무리 크기로 나눈 값으로 한다.
-            float sum = 0; foreach (var m in spec.hunt.Values) sum += m.share / m.pack;
-            float r = Rand(0, sum); Spec.Mob pick = null; foreach (var m in spec.hunt.Values) { pick = m; r -= m.share / m.pack; if (r <= 0) break; }
-            V2 at = p.Home; for (int i = 0; i < 20; i++) { at = p.Home + V2.FromAngle(Rand(0, 360)) * Rand(5, Rules.ZoneRadius - 3); if (V2.Dist(at, p.pos) > 6 && FarFromPacks(at, p)) break; }
-            for (int i = 0; i < pick.pack; i++)
+            if (!InPrep || huntStage == p.huntStage || huntStage < 1 || huntStage > spec.hunt.Count) return;
+            p.huntStage = huntStage; p.focus = null; p.marked = null;
+            foreach (var e in enemies) if (e.zoneOwner == p) e.dead = true;
+            huntQueue.RemoveAll(q => q.owner == p); FillCamps(p, Rules.HuntSwitch); Say("사냥 " + huntStage + "스테이지: " + HuntMob(p).name);
+        }
+
+        void FillCamps(Player p, float delay)
+        {
+            for (int c = 0; c < spec.camps; c++) for (int i = 0; i < HuntMob(p).pack; i++) if (delay > 0) huntQueue.Add((now + delay, p, c, i)); else SpawnHunt(p, c, i);
+        }
+
+        void SpawnHunt(Player p, int camp, int slot)
+        {
+            var m = HuntMob(p); var e = MakeEnemy(m, CampPos(p, camp) + V2.FromAngle(slot * 360f / m.pack + 60 * camp) * (m.pack > 1 ? .6f + m.radius * 1.6f : 0)); e.zoneOwner = p; e.pack = camp; e.slot = slot; e.home = e.pos;
+            e.maxHp = e.hp = m.hp; e.atk = m.atk; e.dir = (p.Home - e.pos).Norm; // 웨이브 스테이지와 난이도 배수는 받지 않음
+        }
+
+        void TickZones()
+        {
+            for (int i = huntQueue.Count - 1; i >= 0; i--) if (huntQueue[i].at <= now) { var q = huntQueue[i]; huntQueue.RemoveAt(i); SpawnHunt(q.owner, q.camp, q.slot); }
+            foreach (var p in players)
             {
-                var e = MakeEnemy(pick, at + V2.FromAngle(i * 360f / pick.pack) * (pick.pack > 1 ? 1 : 0)); e.zoneOwner = p; e.pack = pack; e.home = e.pos;
-                e.maxHp = e.hp = pick.hp * hpCurve; e.atk = pick.atk * atkCurve; // 난이도 배수는 받지 않음
+                if (p.dead || now < p.springReady || p.hp >= p.maxHp * .9f || V2.Dist(p.pos, SpringPos(p)) > spec.springRadius) continue;
+                float v = Math.Min(p.maxHp - p.hp, p.maxHp * spec.springHeal); p.hp += v; p.springReady = now + spec.springCooldown; Emit(new GameEvent { type = Ev.Spring, unit = p, value = v, pos = p.pos });
             }
-        }
-        bool FarFromPacks(V2 at, Player p) { foreach (var e in enemies) if (e.zoneOwner == p && V2.Dist(e.pos, at) < 5) return false; return true; }
-
-        void TickPacks()
-        {
-            for (int i = packQueue.Count - 1; i >= 0; i--) if (packQueue[i].at <= now) { var q = packQueue[i]; packQueue.RemoveAt(i); SpawnPack(q.owner, q.pack); }
-        }
-
-        void PackMemberDied(Enemy e)
-        {
-            foreach (var o in enemies) if (!o.dead && o.zoneOwner == e.zoneOwner && o.pack == e.pack) return;
-            packQueue.Add((now + Rules.PackRespawn, e.zoneOwner, e.pack));
         }
 
         Enemy MakeEnemy(Spec.Mob m, V2 at)
         {
-            var e = new Enemy { id = nextId++, mob = m, name = m.name, pos = at, prev = at, def = m.def, dir = (core.pos - at).Norm, radius = m.name == "돌등 짐승" ? .8f : .45f };
+            var e = new Enemy { id = nextId++, mob = m, name = m.name, pos = at, prev = at, def = m.def, dir = (core.pos - at).Norm, radius = m.radius };
             e.maxHp = e.hp = m.hp * hpCurve * diffHp; e.atk = m.atk * atkCurve * diffAtk; enemies.Add(e);
             Emit(new GameEvent { type = Ev.Spawn, unit = e, pos = at }); return e;
         }
@@ -272,7 +282,7 @@ namespace JMGG.Core
         public float Defense(Player p)
         {
             float d = p.ch.armor + G(p, Slot.Armor).def + p.Get(Buff.Armor, now);
-            if (p.ch.def.id == "Gladiator") { int n = 0; foreach (var e in enemies) if (!e.dead && V2.Dist(e.pos, p.pos) <= 5 + e.radius) n++; d += Math.Min(40, n * 5); }
+            if (p.ch.def.id == "Gladiator") { int n = 0; foreach (var e in enemies) if (!e.dead && V2.Dist(e.pos, p.pos) <= 5 + e.radius) n++; d += Math.Min(4, n * .5f); }
             return d;
         }
         void Refresh(Player p)

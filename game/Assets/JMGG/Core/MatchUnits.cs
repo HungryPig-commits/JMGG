@@ -192,7 +192,7 @@ namespace JMGG.Core
             if (p.marked == e) { p.marked = null; p.nextMark = now + 6; Emit(new GameEvent { type = Ev.React, unit = e, pos = e.pos, text = "빈틈!" }); Hit(p, e, 1.2f); if (e.dead) return; }
             float amp = p.ch.selfAmp; if (amp <= 1) foreach (var o in players) if (o != p && !o.dead && o.ch.allyAmp > 1 && V2.Dist(o.pos, p.pos) <= 8) { amp = o.ch.allyAmp; break; }
             bool crit = rng.NextDouble() < Crit(p);
-            float dmg = AttackPower(p) * pct * amp * (crit ? spec.critDamage : 1) * 100 / (100 + e.def);
+            float dmg = AttackPower(p) * pct * amp * (crit ? spec.critDamage : 1) * spec.defBase / (spec.defBase + e.def);
             if (e.zoneOwner != null) dmg *= spec.HuntMult(p.ch.cls, p.tier[0]); else if (Solo) dmg *= spec.soloDealt;
             if (e.zoneOwner != null) foreach (var o in enemies) if (o.zoneOwner == e.zoneOwner && o.pack == e.pack) o.angry = true;
             p.dealt += Math.Min(dmg, e.hp); e.hp -= dmg; Emit(new GameEvent { type = Ev.Damage, unit = e, other = p, value = dmg, crit = crit, pos = e.pos });
@@ -204,7 +204,7 @@ namespace JMGG.Core
             if (e.dead) return; e.dead = true; e.hp = 0; if (by != null) by.kills++;
             if (e.mark != null) telegraphs.Remove(e.mark);
             Emit(new GameEvent { type = Ev.Death, unit = e, pos = e.pos });
-            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, Rules.HuntSilver(e.name)); GiveXp(e.zoneOwner, Rules.HuntXp(e.name)); PackMemberDied(e); }
+            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner, e.pack, e.slot)); }
         }
 
         void HurtBy(Enemy e, Unit t, float dmg)
@@ -218,7 +218,7 @@ namespace JMGG.Core
         void HurtPlayer(Player p, float dmg)
         {
             if (p.dead) return;
-            dmg *= 100 / (100 + Defense(p)) * (1 - p.Get(Buff.Guard, now)) * (1 - FieldGuard(p, 0)); if (Solo && phase == Phase.Fight) dmg *= spec.soloTaken;
+            dmg *= spec.defBase / (spec.defBase + Defense(p)) * (1 - p.Get(Buff.Guard, now)) * (1 - FieldGuard(p, 0)); if (Solo && phase == Phase.Fight) dmg *= spec.soloTaken;
             if (p.ch.def.id == "Bulwark" && now >= p.nextBlock) { p.nextBlock = now + 5; dmg *= .5f; Emit(new GameEvent { type = Ev.Block, unit = p, pos = p.pos }); }
             p.taken += dmg; dmg = Absorb(p, dmg); p.hp -= dmg; Emit(new GameEvent { type = Ev.Damage, unit = p, value = dmg, pos = p.pos });
             if (p.hp > 0) return;
@@ -229,12 +229,12 @@ namespace JMGG.Core
         void HurtCore(float dmg)
         {
             dmg *= 1 - FieldGuard(core, core.radius); if (Solo) dmg *= spec.soloTaken;
-            dmg = Absorb(core, dmg); core.hp = Math.Max(0, core.hp - dmg); if (dmg > 1) Emit(new GameEvent { type = Ev.Damage, unit = core, value = dmg, pos = core.pos });
+            dmg = Absorb(core, dmg); core.hp = Math.Max(0, core.hp - dmg); if (dmg > .1f) Emit(new GameEvent { type = Ev.Damage, unit = core, value = dmg, pos = core.pos });
         }
 
         float Absorb(Unit u, float dmg) { float s = Math.Min(u.Shield(now), dmg); u.shield -= s; return dmg - s; }
 
-        void Heal(Unit u, float v, Player by) { if (u.dead) return; v = Math.Min(v, u.maxHp - u.hp); if (v < 1) return; u.hp += v; by.healed += v; Emit(new GameEvent { type = Ev.Heal, unit = u, value = v, pos = u.pos }); }
+        void Heal(Unit u, float v, Player by) { if (u.dead) return; v = Math.Min(v, u.maxHp - u.hp); if (v < .1f) return; u.hp += v; by.healed += v; Emit(new GameEvent { type = Ev.Heal, unit = u, value = v, pos = u.pos }); }
 
         void Revive(Player p, float ratio) { p.dead = false; p.hp = p.maxHp * ratio; p.holdUntil = 0; Emit(new GameEvent { type = Ev.Revive, unit = p, pos = p.pos }); }
     }

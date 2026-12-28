@@ -37,8 +37,8 @@ namespace JMGG
 
         public static Menu Pause(Action resume, Action select)
         {
-            var m = new Menu("Pause"); var p = m.Dialog(620, 520, "일시정지");
-            UiKit.Label(p, "오른쪽 클릭   이동, 적을 누르면 그 적을 공격\nQ W E R T   스킬. 누르고 있으면 범위가 보이고 떼면 나감\nA   마우스 쪽으로 가면서 공격\nS   멈춤\nB   상점 열고 닫기\nSpace   정비를 끝내고 바로 싸우러 가기\n마우스 휠   가까이, 멀리\nF1   시험 도구 (실버, 단계 넘기기, 배속)", V(.5f, 1), V(0, -92), V(540, 260), 19, UiKit.Text, TextAnchor.UpperLeft).lineSpacing = 1.3f;
+            var m = new Menu("Pause"); var p = m.Dialog(620, 550, "일시정지");
+            UiKit.Label(p, "오른쪽 클릭   이동, 적을 누르면 그 적을 공격\nQ W E R T   스킬. 누르고 있으면 범위가 보이고 떼면 나감\nA   마우스 쪽으로 가면서 공격\nS   멈춤\nB   상점 열고 닫기\n숫자 1~8   사냥 스테이지 고르기\nSpace   정비를 끝내고 바로 싸우러 가기\n마우스 휠   가까이, 멀리\nF1   시험 도구 (실버, 단계 넘기기, 배속)", V(.5f, 1), V(0, -92), V(540, 290), 19, UiKit.Text, TextAnchor.UpperLeft).lineSpacing = 1.3f;
             UiKit.Button(UiKit.Box(p, "Resume", V(.5f, 0), V(0, 96), V(420, 56)), UiKit.Accent, "계속하기 (Esc)", 22, resume); UiKit.Button(UiKit.Box(p, "Select", V(.5f, 0), V(0, 28), V(420, 56)), UiKit.Line, "캐릭터 선택으로", 22, select); return m;
         }
 

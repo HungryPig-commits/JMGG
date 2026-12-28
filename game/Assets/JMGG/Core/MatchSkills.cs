@@ -91,7 +91,7 @@ namespace JMGG.Core
                 // ----- 방벽기사 -----
                 case "방패치기": After(hit, () => { var l = InCone(from, dir, s.radius, 60); HitAll(p, l, pct); foreach (var e in l) e.Add(Buff.Stun, 1, now, 1); }); break;
                 case "방벽 세우기": After(hit, () => { var c = from + dir * s.range; walls.Add(new Wall { a = c - dir.Right * s.radius, b = c + dir.Right * s.radius, until = now + 4 }); }); break;
-                case "도발": After(hit, () => { if (p.dead) return; Taunt(p, InCircle(p.pos, s.radius), 3); p.Add(Buff.Armor, 30, now, 4); }); break;
+                case "도발": After(hit, () => { if (p.dead) return; Taunt(p, InCircle(p.pos, s.radius), 3); p.Add(Buff.Armor, 3, now, 4); }); break;
                 case "내려찍기": After(hit, () => { var l = InCircle(from, s.radius); HitAll(p, l, pct); foreach (var e in l) e.Add(Buff.Slow, .4f, now, 2); }); break;
                 case "철옹성": After(hit, () => { HitAll(p, InCircle(from, s.radius), pct); fields.Add(new Field { pos = from, radius = s.radius, until = now + 8, guard = .4f }); }); break;
 

@@ -44,12 +44,13 @@ namespace JMGG.Core
         public float dealt, taken, healed; public int kills, deaths; public float silverEarned;
 
         public V2 Home; // 본인 구역의 가운데
+        public int huntStage = 1; public float springReady; // 고른 사냥 스테이지, 회복 샘을 다시 쓸 수 있는 때
     }
 
     public class Enemy : Unit
     {
         public Spec.Mob mob; public Spec.Boss boss; public string name;
-        public Player zoneOwner; public int pack; // 본인 구역 몬스터일 때
+        public Player zoneOwner; public int pack, slot; // 본인 구역 몬스터일 때 어느 자리의 몇 번째인지
         public float atk, nextAttack, strikeAt; public Unit target;
         public Player tauntedBy; public float tauntUntil;
         public bool angry; public V2 home;
@@ -80,7 +81,7 @@ namespace JMGG.Core
         }
     }
 
-    public enum Ev { Damage, Heal, Cast, Attack, Death, Spawn, LevelUp, Message, Phase, Silver, Dive, React, Revive, Bought, Block, Boom }
+    public enum Ev { Damage, Heal, Cast, Attack, Death, Spawn, LevelUp, Message, Phase, Silver, Dive, React, Revive, Bought, Block, Boom, Spring }
 
     /// <summary>화면에 알리는 일. 전투 규칙은 화면을 모르고, 화면은 이것만 보고 그린다.</summary>
     public struct GameEvent { public Ev type; public Unit unit, other; public int key; public float value; public bool crit; public V2 pos, dir; public string text; }

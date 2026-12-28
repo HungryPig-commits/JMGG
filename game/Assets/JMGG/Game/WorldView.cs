@@ -20,7 +20,7 @@ namespace JMGG
 
         public WorldView(Match m, Hud hud)
         {
-            match = m; this.hud = hud; root = new GameObject("World").transform; BuildArena(); foreach (var p in m.players) BuildZone(p.Home);
+            match = m; this.hud = hud; root = new GameObject("World").transform; BuildArena(); foreach (var p in m.players) BuildZone(p);
             select = Shape("Select", Art.Hex("ff6a5a", .8f)); aimRange = Shape("AimRange", Art.Hex("ffffff", .12f)); aimArea = Shape("AimArea", Art.Hex("6ad4ff", .35f)); shieldRing = Shape("Shield", Art.Hex("7ad8ff", .5f)); HideAim();
             openingMark = Art.Sprite("target", 1.1f); openingMark.transform.SetParent(root); openingMark.enabled = false;
         }
@@ -45,9 +45,29 @@ namespace JMGG
             crystal = new GameObject("거점").transform; crystal.SetParent(root); crystal.position = Vector3.up * 2.3f; Art.Prim(crystal, PrimitiveType.Cube, Vector3.zero, new Vector3(1.3f, 1.3f, 1.3f), Art.Hex("5ad0ff"), new Vector3(45, 0, 35), .6f, .5f);
             for (int i = 0; i < 4; i++) { var d = V2.FromAngle(45 + i * 90) * 2; Art.Prim(root, PrimitiveType.Cylinder, Art.World(d, .9f), new Vector3(.35f, .9f, .35f), Art.Hex("c9a75a"), default, .5f); }
         }
-        void BuildZone(V2 at)
+        class Zone { public Player owner; public Renderer ground, edge, water; public int stage; public bool ready = true; }
+        readonly List<Zone> zones = new List<Zone>();
+        /// <summary>사냥 스테이지마다 다른 땅 색. 끝을 넘으면 처음부터 다시 쓴다.</summary>
+        static readonly string[] ZoneColors = { "7fa05a", "6b8a4a", "a08a5e", "7a6a8a", "5a7a66", "b09a52", "a9bccb", "7a4a3e" };
+        void BuildZone(Player p)
         {
-            Ground(at, Rules.ZoneRadius, Art.Hex("7fa05a"), Art.Hex("4c5f3a")); Rocks(at, Rules.ZoneRadius, 18, 5, Art.Hex("8b92a0"), Art.Hex("4f7a3e"));
+            V2 at = p.Home; Ground(at, Rules.ZoneRadius, Art.Hex(ZoneColors[0]), Art.Hex("4c5f3a")); int n = root.childCount; var z = new Zone { owner = p, edge = root.GetChild(n - 2).GetComponent<Renderer>(), ground = root.GetChild(n - 1).GetComponent<Renderer>() }; zones.Add(z);
+            Rocks(at, Rules.ZoneRadius, 18, 5, Art.Hex("8b92a0"), Art.Hex("4f7a3e"));
+            // 몬스터가 나오는 고정된 자리
+            for (int i = 0; i < match.spec.camps; i++) { var c = match.CampPos(p, i); var area = Shape("Camp", Art.Hex("2a2018", .28f)); area.Sector(0, 2.7f, 180); area.Place(c, new V2(0, 1), .006f); var rim = Shape("CampRim", Art.Hex("ffe2a0", .45f)); rim.Sector(2.7f, 2.85f, 180); rim.Place(c, new V2(0, 1), .008f); }
+            // 회복 샘
+            var s = match.SpringPos(p); float r = match.spec.springRadius; Art.Prim(root, PrimitiveType.Cylinder, Art.World(s, .1f), new Vector3(r * 2 + .7f, .1f, r * 2 + .7f), Art.Hex("a8aebb"));
+            z.water = Art.Prim(root, PrimitiveType.Cylinder, Art.World(s, .14f), new Vector3(r * 2, .08f, r * 2), Water(true), default, .6f, .12f).GetComponent<Renderer>();
+            for (int i = 0; i < 6; i++) Art.Prim(root, PrimitiveType.Cube, Art.World(s + V2.FromAngle(i * 60 + 30) * (r + .35f), .28f), new Vector3(.6f, .45f, .5f), Art.Hex("8b92a0"), new Vector3(0, i * 60 + 30, 0));
+        }
+        static Color Water(bool ready) => Art.Hex(ready ? "3fb4d8" : "4a6672");
+        void TickZones()
+        {
+            foreach (var z in zones)
+            {
+                if (z.stage != z.owner.huntStage) { z.stage = z.owner.huntStage; var c = Art.Hex(ZoneColors[(z.stage - 1) % ZoneColors.Length]); z.ground.sharedMaterial = Art.Toon(c); var d = c * .6f; d.a = 1; z.edge.sharedMaterial = Art.Toon(d); }
+                bool ready = match.now >= z.owner.springReady; if (ready != z.ready) { z.ready = ready; z.water.sharedMaterial = Art.Toon(Water(ready), ready ? .6f : 0, ready ? .12f : 0); }
+            }
         }
         /// <summary>가장자리에 나무와 바위를 둘러 끝이 어디인지 보여 준다.</summary>
         void Rocks(V2 at, float r, int n, int seed, Color rock, Color leaf)
@@ -81,7 +101,7 @@ namespace JMGG
             }
             gone.Clear(); foreach (var s in shots.Keys) if (!match.shots.Contains(s)) gone.Add(s); foreach (Shot s in gone) { Object.Destroy(shots[s].gameObject); shots.Remove(s); }
 
-            TickMarks(); TickFlyers(dt, cam);
+            TickMarks(); TickZones(); TickFlyers(dt, cam);
             crystal.Rotate(0, dt * 25, 0, Space.World); crystalFlash = Mathf.MoveTowards(crystalFlash, 0, dt * 4); crystal.localScale = Vector3.one * (1 + crystalFlash * .18f); crystal.position = Vector3.up * (2.3f + Mathf.Sin(match.now * 1.5f) * .12f);
 
             bool focus = me.focus != null && !me.focus.dead; select.go.SetActive(focus); if (focus) { select.Sector(me.focus.radius + .15f, me.focus.radius + .3f, 180); select.Place(V2.Lerp(me.focus.prev, me.focus.pos, alpha), new V2(0, 1), .03f); }
@@ -123,6 +143,7 @@ namespace JMGG
                     else if (e.unit == match.core) { crystalFlash = 1; hud.CoreHit(); }
                     break;
                 case Ev.Heal: hud.Pop(top, "+" + Short(e.value), Art.Hex("7aff9a"), 24); break;
+                case Ev.Spring: hud.Pop(top, "+" + Short(e.value), Art.Hex("7aff9a"), 34); for (int i = 0; i < 8; i++) { var d = V2.FromAngle(i * 45) * 1.2f; Fly("plus", Art.World(e.pos + d, .4f), Art.World(e.pos + d, 2.6f), .7f, .5f, .3f); } break;
                 case Ev.Attack: v?.Attack(e.value); break;
                 case Ev.Cast:
                     {

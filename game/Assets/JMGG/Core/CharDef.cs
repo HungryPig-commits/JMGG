@@ -57,10 +57,10 @@ namespace JMGG.Core
             {
                 S("방패치기", Cast.Dir, 3.2f, 3.2f, .45f, .45f, 1.5f, 0, false, "앞쪽 적에게 {0}% 피해, 1초 기절"),
                 S("방벽 세우기", Cast.Dir, 2.4f, 2.5f, .6f, .5f, 1, 0, false, "폭 5m의 벽을 4초 동안 세움. 적과 날아오는 공격을 막고 동료는 지나감"),
-                S("도발", Cast.Self, 0, 5, .35f, 0, 1, 0, true, "주변 5m의 적이 3초 동안 나를 공격하게 함. 4초 동안 방어력 +30"),
+                S("도발", Cast.Self, 0, 5, .35f, 0, 1, 0, true, "주변 5m의 적이 3초 동안 나를 공격하게 함. 4초 동안 방어력 +3"),
                 S("내려찍기", Cast.Self, 0, 5, .53f, .55f, 1.3f, 0, false, "주변 5m에 {0}% 피해, 2초 동안 40% 느리게 함"),
                 S("철옹성", Cast.Self, 0, 6, .77f, .8f, 1, 0, false, "주변에 {0}% 피해. 8초 동안 6m 안의 동료와 거점이 받는 피해 40% 감소") } },
-            new CharDef { id = "Gladiator", name = "검투사", trait = "둘러싸일수록 단단해짐", passiveName = "투기장의 투지", passive = "주변 5m의 적 하나마다 방어력이 5씩, 최대 40까지 오릅니다.", skills = new[]
+            new CharDef { id = "Gladiator", name = "검투사", trait = "둘러싸일수록 단단해짐", passiveName = "투기장의 투지", passive = "주변 5m의 적 하나마다 방어력이 0.5씩, 최대 4까지 오릅니다.", skills = new[]
             {
                 S("철퇴 휘두르기", Cast.Dir, 3.4f, 3.4f, .43f, .45f, 1.5f, 0, false, "앞쪽 넓은 부채꼴에 {0}% 피해"),
                 S("사슬 던지기", Cast.Target, 7, 0, .7f, .7f, 1.6f, 7, false, "7m 안의 적 하나를 끌어와 {0}% 피해"),

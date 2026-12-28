@@ -26,8 +26,13 @@ namespace JMGG
         void ToSelect() { Close(); menu = Menu.Select(spec, StartMatch); }
         void StartMatch()
         {
-            Close(); match = new Match(spec, Menu.Difficulty, new[] { Menu.Character }, System.Environment.TickCount); me = match.players[0]; hud = new Hud(match, me, cam); view = new WorldView(match, hud); look = Art.World(me.pos); pending = 0; hud.Toast("오른쪽 클릭으로 움직이고, 가까운 몬스터를 사냥하세요");
+            Close(); match = new Match(spec, Menu.Difficulty, new[] { Menu.Character }, System.Environment.TickCount); me = match.players[0]; hud = new Hud(match, me, cam); view = new WorldView(match, hud); look = Art.World(me.pos); pending = 0; hud.Toast("오른쪽 클릭으로 움직이고, 왼쪽에서 사냥 스테이지를 골라 보세요");
         }
+        // 유니티 위쪽 메뉴 "JMGG"에서 부르는 시험용 동작
+        void TestNextHunt() { if (match != null) match.ChooseHunt(me, me.huntStage % match.spec.hunt.Count + 1); }
+        void TestHurt() { if (match != null) me.hp = me.maxHp * .3f; }
+        void TestAttack() { if (match != null) match.Move(me, match.CampPos(me, 0), true); }
+        void TestSpring() { if (match != null) match.Move(me, match.SpringPos(me)); }
         void Pause(bool on)
         {
             if (paused == on) return; paused = on; menu?.Destroy(); menu = null; if (on) { beforePause = Time.timeScale; Time.timeScale = 0; menu = Menu.Pause(() => Pause(false), ToSelect); } else Time.timeScale = beforePause;
@@ -73,6 +78,7 @@ namespace JMGG
         {
             if (Input.GetKeyDown(KeyCode.S)) match.Stop(me); if (Input.GetKeyDown(KeyCode.B)) { if (match.InPrep) hud.ShopOpen = !hud.ShopOpen; else hud.Toast("상점은 정비 시간에만 열립니다"); }
             if (Input.GetKeyDown(KeyCode.Space)) match.Ready(me); if (Input.GetKeyDown(KeyCode.F1)) hud.ToggleCheat();
+            for (int i = 0; i < match.spec.hunt.Count && i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { if (match.InPrep) match.ChooseHunt(me, i + 1); else hud.Toast("사냥 스테이지는 정비 시간에 고릅니다"); }
             if (!MouseGround(out var at)) return; bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (Input.GetMouseButtonDown(1) && !overUi) { aiming = -1; view.HideAim(); var e = UnderMouse(); if (e != null) match.Attack(me, e); else match.Move(me, at); moveRepeat = .15f; }
             else if (Input.GetMouseButton(1) && !overUi && me.focus == null && (moveRepeat -= Time.deltaTime) <= 0) { match.Move(me, at); moveRepeat = .1f; }

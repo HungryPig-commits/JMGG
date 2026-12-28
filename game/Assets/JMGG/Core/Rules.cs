@@ -10,17 +10,15 @@ namespace JMGG.Core
         public static readonly float[] SkillCost = { 0, 60, 130, 150, 230 };
         public static readonly int[] WeaponCost = { 0, 60, 120, 450, 900, 1800 }, OtherCost = { 0, 30, 60, 210, 420, 840 };
 
-        // 첫 구간 400실버를 사냥 70%, 웨이브 30%로 나눔
-        public static float HuntSilver(string mob) => mob == "황금 딱정벌레" ? 3.3f : mob == "이끼 멧돼지" ? 1.5f : .7f;
+        // 첫 구간 400실버를 사냥 70%, 웨이브 30%로 나눔. 사냥 실버는 spec.json의 사냥 스테이지마다 적혀 있다
         public static readonly float[] WaveSilver = { 25, 25, 30, 40 };
 
         // 스테이지마다 전투 레벨이 1쯤 오르게 맞춤
         public const float XpPerLevel = 88, WaveXp = 28;
-        public static float HuntXp(string mob) => HuntSilver(mob);
 
         // 자리
         public const float ArenaRadius = 27, SpawnDistance = 24, ZoneRadius = 17, ZoneSpacing = 60, ZoneY = -120;
-        public const int Packs = 6;
-        public const float PackRespawn = 2.2f, GatherWarning = 10, RewardSeconds = 4;
+        public const float CampDistance = 10.5f, GatherWarning = 10, RewardSeconds = 4;
+        public const float HuntSwitch = 1; // 사냥 스테이지를 바꾼 뒤 새 몬스터가 나올 때까지
     }
 }
