@@ -13,7 +13,7 @@ namespace JMGG
         /// <summary>죽은 뒤에도 잠깐 쓰러지는 모습을 보여 주기 위해 규칙에서 빠져도 화면이 들고 있는다.</summary>
         public UnitView(Unit u)
         {
-            unit = u; root = new GameObject(u is Player p ? p.ch.name : u is Enemy e ? e.name : "거점"); body = new GameObject("Body").transform; body.SetParent(root.transform, false);
+            unit = u; root = new GameObject(u is Player p ? p.ch.name : u is Enemy e ? e.name : "신전"); body = new GameObject("Body").transform; body.SetParent(root.transform, false);
             root.transform.position = Art.World(u.pos); root.transform.rotation = Look(u.dir); Art.Shadow(root.transform, u.radius * 1.25f);
             if (u is Player pl)
             {

@@ -15,7 +15,7 @@ namespace JMGG.Core
         /// <summary>스킬을 쓴다. aim은 마우스가 가리키는 바닥 위치다.</summary>
         public bool UseSkill(Player p, int k, V2 aim)
         {
-            if (!Can(p) || phase == Phase.Reward || !p.unlocked[k] || p.cd[k] > 0 || now < p.holdUntil || now < p.dashEnd) return false;
+            if (!Can(p) || !p.unlocked[k] || p.cd[k] > 0 || now < p.holdUntil || now < p.dashEnd) return false;
             var s = p.ch.def.skills[k]; var d = aim - p.pos; var dir = d.Len > .1f ? d.Norm : p.dir; V2 at = p.pos; Enemy target = null; float dist = 0;
             switch (s.cast)
             {
@@ -27,7 +27,7 @@ namespace JMGG.Core
                     at = target.pos; dir = (at - p.pos).Norm; dist = V2.Dist(at, p.pos); break;
             }
             Unit attachTo = s.attach ? p : null;
-            if (s.name == "수호의 노래") attachTo = phase == Phase.Fight && V2.Dist(aim, core.pos) <= core.radius + 1 ? core : NearestAlly(aim, p);
+            if (s.name == "수호의 노래") attachTo = p.away && V2.Dist(aim, core.pos) <= core.radius + 1 ? core : NearestAlly(aim, p);
             p.dir = dir; p.cd[k] = p.cdMax[k] = Cooldown(p, k); p.holdUntil = now + s.HoldTime; p.channel = 0; if (s.HoldTime > .1f) p.hasMove = false;
             Emit(new GameEvent { type = Ev.Cast, unit = p, other = attachTo, key = k, pos = at, dir = dir, value = dist });
             Run(p, k, s, dir, at, dist, target, attachTo); return true;
@@ -35,7 +35,7 @@ namespace JMGG.Core
 
         Unit NearestAlly(V2 at, Player self) { Unit best = self; float d = 3; foreach (var p in players) if (!p.dead && V2.Dist(p.pos, at) < d) { d = V2.Dist(p.pos, at); best = p; } return best; }
 
-        void Dash(Player p, V2 to, float start, float end) { After(start, () => { p.dashFrom = p.pos; p.dashTo = Clamp(to, p.radius); p.dashStart = now; p.dashEnd = now + end - start; }); }
+        void Dash(Player p, V2 to, float start, float end) { int w = p.warps; After(start, () => { if (p.warps != w) return; p.dashFrom = p.pos; p.dashTo = Clamp(to, p.radius); p.dashStart = now; p.dashEnd = now + end - start; }); }
 
         List<Enemy> InCircle(V2 at, float r) { var l = new List<Enemy>(); foreach (var e in enemies) if (!e.dead && V2.Dist(e.pos, at) <= r + e.radius) l.Add(e); return l; }
         List<Enemy> InLine(V2 a, V2 b, float half) { var l = new List<Enemy>(); foreach (var e in enemies) if (!e.dead && V2.DistToSegment(e.pos, a, b) <= half + e.radius) l.Add(e); return l; }

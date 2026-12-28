@@ -16,9 +16,9 @@ namespace JMGG
         readonly Match match; readonly Player me; readonly Camera cam; readonly Canvas canvas, world; readonly RectTransform worldRect;
         readonly SkillSlot[] slots = new SkillSlot[5]; readonly List<ShopRow> rows = new List<ShopRow>(); readonly List<PopText> pops = new List<PopText>(); int popNext;
         readonly Dictionary<Unit, Bar> bars = new Dictionary<Unit, Bar>(); readonly List<Unit> gone = new List<Unit>();
-        Text title, timer, left, name, level, silver, stats, toast, tip, tipTitle, respawn; Bar core, boss, hp, xp; GameObject bossBox, shop, hunt, tipBox, cheat; readonly List<Button> hunts = new List<Button>(); Text spring; Button ready; float toastLeft, coreFlash; Image coreBox;
+        Text title, timer, left, name, level, silver, stats, toast, tip, tipTitle, respawn; Bar core, boss, hp, xp; GameObject bossBox, shop, hunt, tipBox, cheat; readonly List<Button> hunts = new List<Button>(), counts = new List<Button>(); Text spring, portal, people; Button ready; float toastLeft, coreFlash; Image coreBox;
 
-        /// <summary>상점을 열어 두었는지. 살 수 있는 정비 시간에만 실제로 보인다.</summary>
+        /// <summary>상점을 열어 두었는지. 살 수 있는 본인 구역에서만 실제로 보인다.</summary>
         public bool ShopOpen = true;
         public void ToggleCheat() => cheat.SetActive(!cheat.activeSelf);
 
@@ -30,19 +30,20 @@ namespace JMGG
             match = m; this.me = me; this.cam = cam; world = UiKit.Canvas("WorldUI", 5); worldRect = (RectTransform)world.transform; world.GetComponent<GraphicRaycaster>().enabled = false; canvas = UiKit.Canvas("HUD", 10);
             for (int i = 0; i < 48; i++) { var t = UiKit.Label(worldRect, "", V(.5f, .5f), default, V(260, 50), 24, Color.white, TextAnchor.MiddleCenter, true, true); t.gameObject.SetActive(false); pops.Add(new PopText { t = t, r = t.rectTransform }); }
             BuildTop(); BuildBottom(); BuildShop(); BuildHunt(); BuildCheat();
-            spring = UiKit.Label(worldRect, "", V(.5f, .5f), default, V(260, 40), 20, Art.Hex("9af0ff"), TextAnchor.MiddleCenter, true, true);
+            Text Sign() => UiKit.Label(worldRect, "", V(.5f, .5f), default, V(300, 40), 20, Art.Hex("9af0ff"), TextAnchor.MiddleCenter, true, true); spring = Sign(); portal = Sign();
         }
 
         // ---------- 위 ----------
         void BuildTop()
         {
-            var top = UiKit.Box(canvas.transform, "Top", V(.5f, 1), V(0, -14), V(560, 138)); coreBox = UiKit.Image(top, UiKit.Panel);
+            var top = UiKit.Box(canvas.transform, "Top", V(.5f, 1), V(0, -14), V(560, 172)); coreBox = UiKit.Image(top, UiKit.Panel);
             title = UiKit.Label(top, "", V(0, 1), V(20, -10), V(340, 34), 22, UiKit.Text, TextAnchor.MiddleLeft, true); left = UiKit.Label(top, "", V(0, 1), V(20, -46), V(340, 28), 18, UiKit.Dim, TextAnchor.MiddleLeft);
             timer = UiKit.Label(top, "", V(1, 1), V(-20, -8), V(190, 64), 46, UiKit.Gold, TextAnchor.MiddleRight, true);
+            people = UiKit.Label(top, "", V(0, 1), V(20, -78), V(280, 30), 19, UiKit.Text, TextAnchor.MiddleLeft, true);
             core = new Bar(top, V(.5f, 0), V(0, 16), V(520, 34), Art.Hex("3aa8e8"), 18);
-            var b = UiKit.Box(canvas.transform, "Boss", V(.5f, 1), V(0, -166), V(820, 46)); bossBox = b.gameObject; boss = new Bar(b, V(.5f, .5f), default, V(820, 40), Art.Hex("d8453a"), 20);
-            ready = UiKit.Button(UiKit.Box(canvas.transform, "Ready", V(.5f, 1), V(0, -166), V(250, 46)), UiKit.Accent, "바로 싸우러 가기 (Space)", 18, () => match.Ready(me));
-            toast = UiKit.Label(canvas.transform, "", V(.5f, 1), V(0, -236), V(1200, 50), 30, UiKit.Gold, TextAnchor.MiddleCenter, true, true); respawn = UiKit.Label(canvas.transform, "", V(.5f, .5f), V(0, 60), V(900, 90), 48, UiKit.Bad, TextAnchor.MiddleCenter, true, true);
+            var b = UiKit.Box(canvas.transform, "Boss", V(.5f, 1), V(0, -200), V(820, 46)); bossBox = b.gameObject; boss = new Bar(b, V(.5f, .5f), default, V(820, 40), Art.Hex("d8453a"), 20);
+            ready = UiKit.Button(UiKit.Box(top, "Ready", V(1, 1), V(-20, -76), V(230, 34)), UiKit.Accent, "5초 뒤 시작하기 (Space)", 16, () => match.Ready(me));
+            toast = UiKit.Label(canvas.transform, "", V(.5f, 1), V(0, -256), V(1200, 50), 30, UiKit.Gold, TextAnchor.MiddleCenter, true, true); respawn = UiKit.Label(canvas.transform, "", V(.5f, .5f), V(0, 60), V(900, 90), 48, UiKit.Bad, TextAnchor.MiddleCenter, true, true);
             UiKit.Label(canvas.transform, "이동 오른쪽 클릭   스킬 QWERT   공격하며 이동 A   멈춤 S   상점 B   일시정지 Esc", V(0, 1), V(20, -14), V(620, 28), 15, Art.Hex("d8dce8", .75f), TextAnchor.MiddleLeft, false, true);
         }
 
@@ -72,7 +73,7 @@ namespace JMGG
         void BuildShop()
         {
             var p = UiKit.Box(canvas.transform, "Shop", V(1, .5f), V(-14, 40), V(420, 676)); UiKit.Image(p, UiKit.Panel, true, true); shop = p.gameObject;
-            UiKit.Label(p, "상점", V(0, 1), V(20, -14), V(200, 34), 25, UiKit.Text, TextAnchor.MiddleLeft, true); UiKit.Label(p, "정비 시간에만 살 수 있습니다", V(1, 1), V(-20, -16), V(260, 30), 15, UiKit.Dim, TextAnchor.MiddleRight); float y = -60;
+            UiKit.Label(p, "상점", V(0, 1), V(20, -14), V(200, 34), 25, UiKit.Text, TextAnchor.MiddleLeft, true); UiKit.Label(p, "본인 구역에서만 살 수 있습니다", V(1, 1), V(-20, -16), V(260, 30), 15, UiKit.Dim, TextAnchor.MiddleRight); float y = -60;
             for (int i = 0; i < 6; i++)
             {
                 var slot = (Slot)i; float h = i < 4 ? 78 : 126; var r = UiKit.Box(p, SlotNames[i], V(.5f, 1), V(0, y), V(392, h)); UiKit.Image(r, UiKit.PanelLight); var row = new ShopRow(); rows.Add(row);
@@ -98,7 +99,7 @@ namespace JMGG
         // ---------- 사냥 스테이지 ----------
         void BuildHunt()
         {
-            int n = match.spec.hunt.Count; var p = UiKit.Box(canvas.transform, "Hunt", V(0, 1), V(14, -52), V(330, 84 + n * 46)); UiKit.Image(p, UiKit.Panel, true, true); hunt = p.gameObject;
+            int n = match.spec.hunt.Count; var p = UiKit.Box(canvas.transform, "Hunt", V(0, 1), V(14, -52), V(330, 150 + n * 46)); UiKit.Image(p, UiKit.Panel, true, true); hunt = p.gameObject;
             UiKit.Label(p, "사냥 스테이지", V(0, 1), V(18, -12), V(200, 32), 22, UiKit.Text, TextAnchor.MiddleLeft, true); UiKit.Label(p, "숫자 키 1~" + n, V(1, 1), V(-18, -12), V(140, 32), 15, UiKit.Dim, TextAnchor.MiddleRight);
             UiKit.Label(p, "체력", V(1, 1), V(-86, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight); UiKit.Label(p, "실버", V(1, 1), V(-24, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight);
             for (int i = 0; i < n; i++)
@@ -107,25 +108,28 @@ namespace JMGG
                 UiKit.Label(r, stage.ToString(), V(0, .5f), V(12, 0), V(24, 32), 18, UiKit.Gold, TextAnchor.MiddleLeft, true); UiKit.Label(r, m.name, V(0, .5f), V(40, 0), V(150, 32), 17, UiKit.Text, TextAnchor.MiddleLeft, true);
                 UiKit.Label(r, m.hp.ToString("0"), V(1, .5f), V(-74, 0), V(60, 32), 17, UiKit.Text, TextAnchor.MiddleRight); UiKit.Label(r, m.silver.ToString("0.0"), V(1, .5f), V(-12, 0), V(56, 32), 17, UiKit.Gold, TextAnchor.MiddleRight);
             }
+            UiKit.Label(p, "몬스터 마리 수", V(0, 0), V(18, 48), V(200, 26), 16, UiKit.Dim, TextAnchor.MiddleLeft); float w = (306 - 6 * (match.spec.huntMax - 1)) / (float)match.spec.huntMax;
+            for (int i = 0; i < match.spec.huntMax; i++) { int c = i + 1; counts.Add(UiKit.Button(UiKit.Box(p, "Count" + c, V(0, 0), V(12 + i * (w + 6), 10), V(w, 36)), UiKit.PanelLight, c + "마리", 16, () => match.ChooseHuntCount(me, c))); }
         }
 
         // ---------- 시험 도구 ----------
         void BuildCheat()
         {
-            var p = UiKit.Box(canvas.transform, "Test", V(0, .5f), V(358, 60), V(230, 262)); UiKit.Image(p, UiKit.Panel, true, true); cheat = p.gameObject; UiKit.Label(p, "시험 도구 (F1)", V(0, 1), V(16, -10), V(200, 28), 18, UiKit.Gold, TextAnchor.MiddleLeft, true);
+            var p = UiKit.Box(canvas.transform, "Test", V(0, .5f), V(358, 60), V(230, 304)); UiKit.Image(p, UiKit.Panel, true, true); cheat = p.gameObject; UiKit.Label(p, "시험 도구 (F1)", V(0, 1), V(16, -10), V(200, 28), 18, UiKit.Gold, TextAnchor.MiddleLeft, true);
             void B(int i, string t, Action a) => UiKit.Button(UiKit.Box(p, t, V(.5f, 1), V(0, -46 - i * 42), V(204, 36)), UiKit.PanelLight, t, 16, a);
-            B(0, "실버 +100", () => match.CheatSilver(me, 100)); B(1, "지금 단계 넘기기", () => match.CheatSkipPhase()); B(2, "첫 보스 앞으로", () => match.CheatStage(Rules.LastStage)); B(3, "느리게 / 원래대로", () => Time.timeScale = Time.timeScale < 1 ? 1 : .3f); B(4, "2배속 / 원래대로", () => Time.timeScale = Time.timeScale > 1 ? 1 : 2); cheat.SetActive(false);
+            B(0, "실버 +100", () => match.CheatSilver(me, 100)); B(1, "지금 단계 넘기기", () => match.CheatSkipPhase()); B(2, "첫 보스 앞으로", () => match.CheatStage(Rules.LastStage)); B(3, "느리게 / 원래대로", () => Time.timeScale = Time.timeScale < 1 ? 1 : .3f); B(4, "2배속 / 원래대로", () => Time.timeScale = Time.timeScale > 1 ? 1 : 2); B(5, "신전 / 본인 구역 이동", () => match.CheatWarp(me)); cheat.SetActive(false);
         }
 
         // ---------- 매 프레임 ----------
         public void Tick(float dt, float alpha, WorldView view)
         {
-            bool prep = match.InPrep, fight = match.phase == Phase.Fight, isBoss = match.spec.IsBoss(match.stage);
-            title.text = "스테이지 " + match.stage + " / " + Rules.LastStage + "   " + (prep ? isBoss ? "보스 준비" : "정비 시간" : fight ? isBoss ? "보스전" : "웨이브" : "방어 성공"); left.text = prep ? "실버를 모아 장비와 스킬을 사세요" : fight ? isBoss ? "시간이 지나면 거점을 공격합니다" : "남은 적 " + match.EnemiesLeft : "곧 본인 구역으로 돌아갑니다";
+            bool prep = match.InPrep, fight = match.phase == Phase.Fight, isBoss = match.spec.IsBoss(match.stage), home = !me.away;
+            title.text = "스테이지 " + match.stage + " / " + Rules.LastStage + "   " + (prep ? isBoss ? "보스 준비" : "정비 시간" : fight ? isBoss ? "보스전" : "웨이브" : "방어 성공"); left.text = prep ? match.Gathered ? "곧 보스가 나옵니다" : isBoss ? "5초 전에 모두 신전으로 소집됩니다" : home ? "사냥해서 장비와 스킬을 사세요" : "본인 구역에서 장비를 살 수 있습니다" : fight ? isBoss ? home ? "보스를 잡을 때까지 포탈이 잠깁니다" : "시간이 지나면 신전을 직접 공격합니다" : "남은 적 " + match.EnemiesLeft + (home ? ". 포탈로 신전에 가세요" : "") : isBoss ? home ? "본인 구역에 있습니다" : "곧 본인 구역으로 돌아갑니다" : "곧 다음 정비 시간입니다";
+            int there = match.PlayersAtTemple; people.text = "신전에 있는 사람  " + there + " / " + match.players.Count + "명"; people.color = there > 0 ? UiKit.Good : fight ? UiKit.Bad : UiKit.Dim;
             int s = Mathf.CeilToInt(match.TimeLeft); timer.text = s / 60 + ":" + (s % 60).ToString("00"); timer.color = prep && s <= 10 || fight && s <= 10 ? UiKit.Bad : UiKit.Gold;
-            core.Set(match.core.hp / match.core.maxHp, match.core.Shield(match.now) / match.core.maxHp); core.text.text = "거점  " + match.core.hp.ToString("N0") + " / " + match.core.maxHp.ToString("N0"); coreFlash = Mathf.MoveTowards(coreFlash, 0, dt * 3); coreBox.color = Color.Lerp(UiKit.Panel, Art.Hex("7a2020", .95f), coreFlash);
+            core.Set(match.core.hp / match.core.maxHp, match.core.Shield(match.now) / match.core.maxHp); core.text.text = "신전  " + match.core.hp.ToString("N0") + " / " + match.core.maxHp.ToString("N0"); coreFlash = Mathf.MoveTowards(coreFlash, 0, dt * 3); coreBox.color = Color.Lerp(UiKit.Panel, Art.Hex("7a2020", .95f), coreFlash);
             bool hasBoss = match.boss != null && !match.boss.dead; bossBox.SetActive(hasBoss); if (hasBoss) { boss.Set(match.boss.hp / match.boss.maxHp); boss.text.text = match.boss.name + "   " + Mathf.CeilToInt(100 * match.boss.hp / match.boss.maxHp) + "%"; }
-            ready.gameObject.SetActive(prep); toastLeft -= dt; var tc = toast.color; tc.a = Mathf.Clamp01(toastLeft * 2); toast.color = tc; respawn.text = me.dead ? "쓰러졌습니다. " + Mathf.CeilToInt(Mathf.Max(0, me.respawnAt - match.now)) + "초 뒤 부활" : "";
+            ready.gameObject.SetActive(prep && match.TimeLeft > Rules.GatherSeconds); toastLeft -= dt; var tc = toast.color; tc.a = Mathf.Clamp01(toastLeft * 2); toast.color = tc; respawn.text = me.dead ? "쓰러졌습니다. " + Mathf.CeilToInt(Mathf.Max(0, me.respawnAt - match.now)) + "초 뒤 부활" : "";
 
             level.text = "전투 레벨 " + me.level + "   " + me.ch.cls; hp.Set(me.hp / me.maxHp, me.Shield(match.now) / me.maxHp); hp.text.text = me.hp.ToString("N0") + " / " + me.maxHp.ToString("N0"); xp.Set(me.xp / Rules.XpPerLevel); silver.text = "실버 " + (int)me.silver;
             for (int i = 0; i < 5; i++)
@@ -134,18 +138,23 @@ namespace JMGG
                 if (!open) { bool can = match.WhyNotUnlock(me, i) == null; k.price.text = can ? "배우기\n" + match.SkillPrice(i) : "잠김\n" + match.SkillPrice(i); k.price.color = can ? UiKit.Gold : UiKit.Dim; k.button.targetGraphic.color = can ? UiKit.Gold : UiKit.Line; } else k.button.targetGraphic.color = me.cd[i] > 0 ? UiKit.Line : Art.Hex("7f92bf");
             }
             stats.text = "공격력  " + match.AttackPower(me).ToString("N0") + "\n방어력  " + match.Defense(me).ToString("0.#") + "\n공격속도  +" + ((match.AttackSpeed(me) - 1) * 100).ToString("0") + "%\n스킬 가속  +" + (match.Haste(me) * 100).ToString("0") + "%\n치명타  " + (match.Crit(me) * 100).ToString("0") + "%\n체력 재생  1초 " + (match.Regen(me) * 100).ToString("0.0") + "%\n회복 효과  +" + ((match.Support(me) - 1) * 100).ToString("0") + "%\n이동속도  " + match.MoveSpeed(me).ToString("0.0");
-            bool showShop = ShopOpen && prep; if (shop.activeSelf != showShop) shop.SetActive(showShop);
+            bool showShop = ShopOpen && home; if (shop.activeSelf != showShop) shop.SetActive(showShop);
             if (showShop) for (int i = 0; i < 6; i++)
             {
                 var r = rows[i]; var slot = (Slot)i; int t = me.tier[i]; string no = match.WhyNotBuy(me, slot); r.now.text = t + "등급  " + Effect(slot, t) + (t < 6 ? "\n<color=#6adf8a>" + (t + 1) + "등급  " + Effect(slot, t + 1) + "</color>" : ""); r.price.text = t >= 6 ? "최고 등급" : t + 1 > match.unlockedTier ? "보스 뒤 열림" : "실버 " + match.GearPrice(slot, t + 1); r.buy.interactable = no == null;
-                for (int j = 0; j < r.kinds.Count; j++) { bool on = i == 4 ? me.glovesHaste == (j == 1) : me.trinket == j; r.kinds[j].targetGraphic.color = on ? UiKit.Accent : UiKit.Line; r.kinds[j].interactable = prep || on; }
+                for (int j = 0; j < r.kinds.Count; j++) { bool on = i == 4 ? me.glovesHaste == (j == 1) : me.trinket == j; r.kinds[j].targetGraphic.color = on ? UiKit.Accent : UiKit.Line; r.kinds[j].interactable = home || on; }
             }
-            if (hunt.activeSelf != prep) hunt.SetActive(prep); for (int i = 0; i < hunts.Count; i++) hunts[i].targetGraphic.color = me.huntStage == i + 1 ? UiKit.Accent : UiKit.PanelLight;
-            bool showSpring = prep && ToUi(Art.World(match.SpringPos(me) + new V2(0, -2.5f), .4f), out _); if (spring.gameObject.activeSelf != showSpring) spring.gameObject.SetActive(showSpring);
-            if (showSpring) { ToUi(Art.World(match.SpringPos(me) + new V2(0, -2.5f), .4f), out var sp); float wait = me.springReady - match.now; spring.rectTransform.anchoredPosition = sp; spring.text = wait > 0 ? "회복 샘 " + Mathf.CeilToInt(wait) + "초" : "회복 샘"; spring.color = wait > 0 ? UiKit.Dim : Art.Hex("9af0ff"); }
+            if (hunt.activeSelf != home) hunt.SetActive(home); for (int i = 0; i < counts.Count; i++) counts[i].targetGraphic.color = me.huntCount == i + 1 ? UiKit.Accent : UiKit.PanelLight; for (int i = 0; i < hunts.Count; i++) hunts[i].targetGraphic.color = me.huntStage == i + 1 ? UiKit.Accent : UiKit.PanelLight;
+            float wait = me.springReady - match.now; PlaceSign(spring, home, match.SpringPos(me) + new V2(0, -2.5f), .4f, wait > 0 ? "회복 샘 " + Mathf.CeilToInt(wait) + "초" : "회복 샘", wait <= 0);
+            bool gate = home ? match.PortalOpen : match.ReturnOpen; PlaceSign(portal, true, home ? match.PortalPos(me) : match.ReturnPos, 4, gate ? home ? "신전으로 가는 포탈" : "본인 구역으로 가는 포탈" : "포탈 잠김", gate);
             TickBars(alpha, view); TickPops(dt);
         }
 
+        /// <summary>땅 위의 한 자리에 붙는 글자.</summary>
+        void PlaceSign(Text t, bool show, V2 at, float height, string text, bool bright)
+        {
+            Vector2 p = default; show = show && ToUi(Art.World(at, height), out p); if (t.gameObject.activeSelf != show) t.gameObject.SetActive(show); if (!show) return; t.rectTransform.anchoredPosition = p; t.text = text; t.color = bright ? Art.Hex("9af0ff") : UiKit.Dim;
+        }
         bool ToUi(Vector3 at, out Vector2 p) { var s = cam.WorldToScreenPoint(at); p = default; if (s.z <= 0) return false; return RectTransformUtility.ScreenPointToLocalPointInRectangle(worldRect, s, null, out p); }
 
         void TickBars(float alpha, WorldView view)

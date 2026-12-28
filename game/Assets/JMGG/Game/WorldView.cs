@@ -39,13 +39,40 @@ namespace JMGG
                 var g = match.GatePos(i); var road = Shape("Road", path); road.Rect(2, Rules.SpawnDistance); road.Place(default, g.Norm, .005f);
                 foreach (int k in new[] { -1, 1 }) { var at = g + g.Norm.Right * (k * 3); Art.Prim(root, PrimitiveType.Cylinder, Art.World(at, 1.5f), new Vector3(.8f, 1.5f, .8f), Art.Hex("4a4458")); Art.Prim(root, PrimitiveType.Sphere, Art.World(at, 3.3f), Vector3.one * .9f, Art.Hex("ff7a4a"), default, 0, 1); }
             }
-            Rocks(default, Rules.ArenaRadius, 26, 7, Art.Hex("6e7480"), Art.Hex("4a6b48"));
-            // 거점
-            Art.Prim(root, PrimitiveType.Cylinder, Vector3.up * .15f, new Vector3(5, .15f, 5), Art.Hex("8b92a0")); Art.Prim(root, PrimitiveType.Cylinder, Vector3.up * .45f, new Vector3(3.6f, .2f, 3.6f), Art.Hex("a8aebb"));
-            crystal = new GameObject("거점").transform; crystal.SetParent(root); crystal.position = Vector3.up * 2.3f; Art.Prim(crystal, PrimitiveType.Cube, Vector3.zero, new Vector3(1.3f, 1.3f, 1.3f), Art.Hex("5ad0ff"), new Vector3(45, 0, 35), .6f, .5f);
-            for (int i = 0; i < 4; i++) { var d = V2.FromAngle(45 + i * 90) * 2; Art.Prim(root, PrimitiveType.Cylinder, Art.World(d, .9f), new Vector3(.35f, .9f, .35f), Art.Hex("c9a75a"), default, .5f); }
+            Rocks(default, Rules.ArenaRadius, 42, 7, Art.Hex("6e7480"), Art.Hex("4a6b48"));
+            // 신전: 계단 위에 기둥 여덟 개를 세우고 가운데에 수정을 띄운다. 위에서 내려다보므로 지붕은 테두리만 둔다
+            var stone = Art.Hex("c9c4b4"); var gold = Art.Hex("c9a75a"); float R = match.core.radius;
+            for (int i = 0; i < 3; i++) Art.Prim(root, PrimitiveType.Cylinder, Vector3.up * (.12f + i * .24f), new Vector3((R + .3f - i * .3f) * 2, .12f, (R + .3f - i * .3f) * 2), Art.Hex(i == 0 ? "8f8b80" : i == 1 ? "aaa598" : "c9c4b4"));
+            float ring = R - .6f, side = 2 * ring * Mathf.Tan(Mathf.PI / 8);
+            for (int i = 0; i < 8; i++)
+            {
+                var d = V2.FromAngle(i * 45 + 22.5f) * ring; Art.Prim(root, PrimitiveType.Cylinder, Art.World(d, 2.2f), new Vector3(.42f, 1.5f, .42f), stone); Art.Prim(root, PrimitiveType.Cube, Art.World(d, .82f), new Vector3(.62f, .2f, .62f), gold, new Vector3(0, i * 45 + 22.5f, 0), .5f); Art.Prim(root, PrimitiveType.Cube, Art.World(d, 3.75f), new Vector3(.62f, .2f, .62f), gold, new Vector3(0, i * 45 + 22.5f, 0), .5f);
+                Art.Prim(root, PrimitiveType.Cube, Art.World(V2.FromAngle(i * 45) * ring * Mathf.Cos(Mathf.PI / 8), 4.02f), new Vector3(side + .3f, .34f, .5f), stone, new Vector3(0, i * 45, 0));
+            }
+            Art.Prim(root, PrimitiveType.Cylinder, Vector3.up * .95f, new Vector3(1.5f, .25f, 1.5f), gold, default, .5f);
+            crystal = new GameObject("신전 수정").transform; crystal.SetParent(root); crystal.position = Vector3.up * 2.4f; Art.Prim(crystal, PrimitiveType.Cube, Vector3.zero, new Vector3(1.3f, 1.3f, 1.3f), Art.Hex("5ad0ff"), new Vector3(45, 0, 35), .6f, .5f);
+            returnGate = BuildPortal(match.ReturnPos);
         }
-        class Zone { public Player owner; public Renderer ground, edge, water; public int stage; public bool ready = true; }
+
+        // ---------- 포탈 ----------
+        class Portal { public Renderer glow; public Transform swirl; public bool open = true; }
+        Portal returnGate;
+        /// <summary>돌로 두른 세로 고리와 빛나는 막.</summary>
+        Portal BuildPortal(V2 at)
+        {
+            var frame = Art.Hex("8a84a0"); Art.Prim(root, PrimitiveType.Cylinder, Art.World(at, .08f), new Vector3(3.6f, .08f, 3.6f), Art.Hex("5a5468"));
+            // 위에서 내려다봐도 고리가 보이게 조금 눕힌다
+            var ring = new GameObject("포탈").transform; ring.SetParent(root); ring.position = Art.World(at, 1.7f); ring.rotation = Quaternion.Euler(28, 0, 0);
+            for (int i = 0; i < 12; i++) { float a = i * 30 * Mathf.Deg2Rad; Art.Prim(ring, PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * 1.4f, Mathf.Sin(a) * 1.7f, 0), new Vector3(.45f, .85f, .45f), i % 3 == 0 ? Art.Hex("c9a75a") : frame, new Vector3(0, 0, i * 30)); }
+            var film = Art.Prim(ring, PrimitiveType.Cylinder, Vector3.zero, new Vector3(2.5f, .04f, 3.1f), PortalColor(true), new Vector3(90, 0, 0), .3f, .35f); var g = new Portal { glow = film.GetComponent<Renderer>() };
+            var sw = Art.Sprite("rays", 2.2f); sw.transform.SetParent(ring); sw.transform.localPosition = Vector3.back * .3f; g.swirl = sw.transform; return g;
+        }
+        static Color PortalColor(bool open) => Art.Hex(open ? "7a5af0" : "4a4a55");
+        void TickPortal(Portal g, bool open)
+        {
+            g.swirl.localRotation = Quaternion.Euler(0, 0, match.now * 60); if (g.open == open) return; g.open = open; g.swirl.gameObject.SetActive(open); g.glow.sharedMaterial = Art.Toon(PortalColor(open), open ? .3f : 0, open ? .35f : 0);
+        }
+        class Zone { public Player owner; public Renderer ground, edge, water; public Portal gate; public int stage; public bool ready = true; }
         readonly List<Zone> zones = new List<Zone>();
         /// <summary>사냥 스테이지마다 다른 땅 색. 끝을 넘으면 처음부터 다시 쓴다.</summary>
         static readonly string[] ZoneColors = { "7fa05a", "6b8a4a", "a08a5e", "7a6a8a", "5a7a66", "b09a52", "a9bccb", "7a4a3e" };
@@ -53,8 +80,9 @@ namespace JMGG
         {
             V2 at = p.Home; Ground(at, Rules.ZoneRadius, Art.Hex(ZoneColors[0]), Art.Hex("4c5f3a")); int n = root.childCount; var z = new Zone { owner = p, edge = root.GetChild(n - 2).GetComponent<Renderer>(), ground = root.GetChild(n - 1).GetComponent<Renderer>() }; zones.Add(z);
             Rocks(at, Rules.ZoneRadius, 18, 5, Art.Hex("8b92a0"), Art.Hex("4f7a3e"));
-            // 몬스터가 나오는 고정된 자리
-            for (int i = 0; i < match.spec.camps; i++) { var c = match.CampPos(p, i); var area = Shape("Camp", Art.Hex("2a2018", .28f)); area.Sector(0, 2.7f, 180); area.Place(c, new V2(0, 1), .006f); var rim = Shape("CampRim", Art.Hex("ffe2a0", .45f)); rim.Sector(2.7f, 2.85f, 180); rim.Place(c, new V2(0, 1), .008f); }
+            // 몬스터가 나오는 고정된 자리와 신전으로 가는 포탈
+            var c = match.CampPos(p); var area = Shape("Camp", Art.Hex("2a2018", .28f)); area.Sector(0, 3, 180); area.Place(c, new V2(0, 1), .006f); var rim = Shape("CampRim", Art.Hex("ffe2a0", .45f)); rim.Sector(3, 3.15f, 180); rim.Place(c, new V2(0, 1), .008f);
+            z.gate = BuildPortal(match.PortalPos(p));
             // 회복 샘
             var s = match.SpringPos(p); float r = match.spec.springRadius; Art.Prim(root, PrimitiveType.Cylinder, Art.World(s, .1f), new Vector3(r * 2 + .7f, .1f, r * 2 + .7f), Art.Hex("a8aebb"));
             z.water = Art.Prim(root, PrimitiveType.Cylinder, Art.World(s, .14f), new Vector3(r * 2, .08f, r * 2), Water(true), default, .6f, .12f).GetComponent<Renderer>();
@@ -63,8 +91,10 @@ namespace JMGG
         static Color Water(bool ready) => Art.Hex(ready ? "3fb4d8" : "4a6672");
         void TickZones()
         {
+            TickPortal(returnGate, match.ReturnOpen);
             foreach (var z in zones)
             {
+                TickPortal(z.gate, match.PortalOpen);
                 if (z.stage != z.owner.huntStage) { z.stage = z.owner.huntStage; var c = Art.Hex(ZoneColors[(z.stage - 1) % ZoneColors.Length]); z.ground.sharedMaterial = Art.Toon(c); var d = c * .6f; d.a = 1; z.edge.sharedMaterial = Art.Toon(d); }
                 bool ready = match.now >= z.owner.springReady; if (ready != z.ready) { z.ready = ready; z.water.sharedMaterial = Art.Toon(Water(ready), ready ? .6f : 0, ready ? .12f : 0); }
             }
@@ -80,7 +110,7 @@ namespace JMGG
                 if (i % 3 == 0) Art.Prim(root, PrimitiveType.Cube, Art.World(p, .5f * s), new Vector3(1.6f, 1.3f, 1.4f) * s, rock, new Vector3(R(0, 40), R(0, 360), R(0, 40)));
                 else { Art.Prim(root, PrimitiveType.Cylinder, Art.World(p, .7f * s), new Vector3(.35f, .7f, .35f) * s, Art.Hex("6b4a34")); Art.Prim(root, PrimitiveType.Sphere, Art.World(p, 2.1f * s), new Vector3(2.1f, 2.2f, 2.1f) * s, leaf); }
             }
-            for (int i = 0; i < n; i++) { var p = at + V2.FromAngle(R(0, 360)) * (r * Mathf.Sqrt(R(.03f, .9f))); if (V2.Dist(p, match.core.pos) < 4) continue; Art.Prim(root, PrimitiveType.Sphere, Art.World(p, .02f), new Vector3(R(.5f, 1.4f), .06f, R(.5f, 1.4f)), leaf); }
+            for (int i = 0; i < n; i++) { var p = at + V2.FromAngle(R(0, 360)) * (r * Mathf.Sqrt(R(.03f, .9f))); if (V2.Dist(p, at) < 5) continue; Art.Prim(root, PrimitiveType.Sphere, Art.World(p, .02f), new Vector3(R(.5f, 1.4f), .06f, R(.5f, 1.4f)), leaf); }
         }
 
         // ---------- 매 프레임 ----------
@@ -106,7 +136,7 @@ namespace JMGG
 
             bool focus = me.focus != null && !me.focus.dead; select.go.SetActive(focus); if (focus) { select.Sector(me.focus.radius + .15f, me.focus.radius + .3f, 180); select.Place(V2.Lerp(me.focus.prev, me.focus.pos, alpha), new V2(0, 1), .03f); }
             var mark = me.marked; openingMark.enabled = mark != null && !mark.dead; if (openingMark.enabled) { openingMark.transform.position = Art.World(V2.Lerp(mark.prev, mark.pos, alpha), (Of(mark)?.height ?? 1.5f) * .6f) - cam.transform.forward * (mark.radius + 1); openingMark.transform.rotation = cam.transform.rotation * Quaternion.Euler(0, 0, match.now * 120); }
-            Unit shielded = match.core.Shield(match.now) > 0 ? match.core : null; shieldRing.go.SetActive(shielded != null); if (shielded != null) { shieldRing.Sector(2.5f, 2.9f, 180); shieldRing.Place(default, new V2(0, 1), .32f); }
+            Unit shielded = match.core.Shield(match.now) > 0 ? match.core : null; shieldRing.go.SetActive(shielded != null); if (shielded != null) { shieldRing.Sector(3.4f, 3.8f, 180); shieldRing.Place(default, new V2(0, 1), .32f); }
         }
         void Ensure(Unit u) { if (!views.ContainsKey(u)) { var v = new UnitView(u); v.root.transform.SetParent(root); views[u] = v; } }
         static void Along(Transform t, Vector3 dir, Camera cam) { var up = Vector3.Cross(cam.transform.forward, dir).normalized; t.rotation = Quaternion.LookRotation(Vector3.Cross(dir, up), up); }
@@ -160,7 +190,8 @@ namespace JMGG
                 case Ev.LevelUp: if (e.unit == me) { hud.Toast("전투 레벨 " + (int)e.value); Fly("rays", Art.World(e.unit.pos, 1.2f), Art.World(e.unit.pos, 1.6f), .7f, 1.5f, 4); } break;
                 case Ev.Silver: if (e.unit == me) hud.Pop(Art.World(e.pos, 2.7f), "+" + (int)e.value + " 실버", Art.Hex("e8e2c0"), 20); break;
                 case Ev.Bought: if (e.unit == me) { hud.Toast(e.text + " 획득"); Fly("star", Art.World(e.unit.pos, 1.2f), Art.World(e.unit.pos, 1.2f), .3f, 1, 3); } break;
-                case Ev.Message: hud.Toast(e.text); break;
+                case Ev.Message: if (e.unit == null || e.unit == me) hud.Toast(e.text); break;
+                case Ev.Warp: for (int i = 0; i < 10; i++) { var d = V2.FromAngle(i * 36) * .9f; Fly("spark", Art.World(e.pos + d, .2f), Art.World(e.pos + d * .4f, 3), .6f, .7f); } Fly("rays", Art.World(e.pos, 1.2f), Art.World(e.pos, 1.2f), .5f, 1, 4); break;
             }
         }
         public static string Short(float v) => v >= 1e6f ? (v / 1e6f).ToString("0.0") + "M" : v >= 1e4f ? (v / 1e3f).ToString("0.0") + "K" : Mathf.Max(1, Mathf.Round(v)).ToString("0");

@@ -31,7 +31,12 @@ namespace JMGG
         // 유니티 위쪽 메뉴 "JMGG"에서 부르는 시험용 동작
         void TestNextHunt() { if (match != null) match.ChooseHunt(me, me.huntStage % match.spec.hunt.Count + 1); }
         void TestHurt() { if (match != null) me.hp = me.maxHp * .3f; }
-        void TestAttack() { if (match != null) match.Move(me, match.CampPos(me, 0), true); }
+        void TestAttack() { if (match != null) match.Move(me, match.CampPos(me), true); }
+        void TestNextCount() { if (match != null) match.ChooseHuntCount(me, me.huntCount % match.spec.huntMax + 1); }
+        void TestPortal() { if (match != null) match.Move(me, me.away ? match.ReturnPos : match.PortalPos(me)); }
+        void TestSkip() { if (match != null) match.CheatSkipPhase(); }
+        void TestReady() { if (match != null) match.Ready(me); }
+        void TestBoss() { if (match != null) match.CheatStage(Rules.LastStage); }
         void TestSpring() { if (match != null) match.Move(me, match.SpringPos(me)); }
         void Pause(bool on)
         {
@@ -56,7 +61,7 @@ namespace JMGG
             var at = Art.World(V2.Lerp(me.prev, me.pos, alpha)); look = (look - at).magnitude > 12 ? at : Vector3.Lerp(look, at, 1 - Mathf.Exp(-10 * Time.deltaTime));
             if (!paused) zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y * 2f, 14, 44); var rot = Quaternion.Euler(56, 0, 0); var shake = SkillEffectPlayer.Shake * Time.timeScale;
             // 전투 때는 뒤로 물러나 위에서 내려오는 적과 보스가 안내판에 가리지 않게 한다
-            fight = Mathf.MoveTowards(fight, match.InPrep ? 0 : 1, Time.deltaTime * 1.5f);
+            fight = Mathf.MoveTowards(fight, me.away ? 1 : 0, Time.deltaTime * 1.5f);
             cam.transform.SetPositionAndRotation(look + Vector3.up + Vector3.forward * (4 * fight) - rot * Vector3.forward * (zoom + 6 * fight) + new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake), 0), rot);
         }
 
@@ -76,16 +81,16 @@ namespace JMGG
 
         void Commands()
         {
-            if (Input.GetKeyDown(KeyCode.S)) match.Stop(me); if (Input.GetKeyDown(KeyCode.B)) { if (match.InPrep) hud.ShopOpen = !hud.ShopOpen; else hud.Toast("상점은 정비 시간에만 열립니다"); }
+            if (Input.GetKeyDown(KeyCode.S)) match.Stop(me); if (Input.GetKeyDown(KeyCode.B)) { if (!me.away) hud.ShopOpen = !hud.ShopOpen; else hud.Toast("상점은 본인 구역에서만 열립니다"); }
             if (Input.GetKeyDown(KeyCode.Space)) match.Ready(me); if (Input.GetKeyDown(KeyCode.F1)) hud.ToggleCheat();
-            for (int i = 0; i < match.spec.hunt.Count && i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { if (match.InPrep) match.ChooseHunt(me, i + 1); else hud.Toast("사냥 스테이지는 정비 시간에 고릅니다"); }
+            for (int i = 0; i < match.spec.hunt.Count && i < 9; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { if (!me.away) match.ChooseHunt(me, i + 1); else hud.Toast("사냥 스테이지는 본인 구역에서 고릅니다"); }
             if (!MouseGround(out var at)) return; bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (Input.GetMouseButtonDown(1) && !overUi) { aiming = -1; view.HideAim(); var e = UnderMouse(); if (e != null) match.Attack(me, e); else match.Move(me, at); moveRepeat = .15f; }
             else if (Input.GetMouseButton(1) && !overUi && me.focus == null && (moveRepeat -= Time.deltaTime) <= 0) { match.Move(me, at); moveRepeat = .1f; }
             if (Input.GetKeyDown(KeyCode.A)) match.Move(me, at, true);
 
             for (int i = 0; i < 5; i++)
-                if (Input.GetKeyDown(SkillKeys[i])) { if (me.unlocked[i]) aiming = i; else hud.Toast(match.InPrep ? "아래 스킬 칸을 눌러 배우세요. 실버 " + match.SkillPrice(i) : "아직 배우지 않은 스킬입니다"); }
+                if (Input.GetKeyDown(SkillKeys[i])) { if (me.unlocked[i]) aiming = i; else hud.Toast(!me.away ? "아래 스킬 칸을 눌러 배우세요. 실버 " + match.SkillPrice(i) : "아직 배우지 않은 스킬입니다"); }
             if (aiming < 0) return; view.ShowAim(me, me.ch.def.skills[aiming], at);
             if (Input.GetKey(SkillKeys[aiming])) return;
             if (me.cd[aiming] > 0) hud.Toast("아직 쓸 수 없습니다. " + me.cd[aiming].ToString("0.0") + "초"); else match.UseSkill(me, aiming, at);

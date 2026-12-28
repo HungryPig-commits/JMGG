@@ -9,7 +9,7 @@ namespace JMGG.Core
 
         void TickPlayer(Player p)
         {
-            if (p.dead) { if (now >= p.respawnAt) { V2 at = phase == Phase.Prep ? p.Home : core.pos + new V2(0, -4); p.pos = p.prev = at; Revive(p, 1); } return; }
+            if (p.dead) { if (now >= p.respawnAt) { V2 at = p.away ? core.pos + new V2(0, -5) : p.Home; p.pos = p.prev = at; Revive(p, 1); } return; }
             p.hp = Math.Min(p.maxHp, p.hp + p.maxHp * Regen(p) * Step);
             for (int i = 0; i < 5; i++) p.cd[i] = Math.Max(0, p.cd[i] - Step);
             if (now < p.dashEnd) { p.pos = Clamp(V2.Lerp(p.dashFrom, p.dashTo, Math.Max(0, Math.Min(1, (now - p.dashStart) / (p.dashEnd - p.dashStart)))), p.radius); return; }
@@ -35,8 +35,8 @@ namespace JMGG.Core
             var d = to - p.pos; float step = MoveSpeed(p) * Step; if (d.Len > .01f) p.dir = d.Norm;
             if (d.Len <= step) { p.pos = to; return true; }
             var before = p.pos; p.pos = Clamp(p.pos + d.Norm * step, p.radius);
-            // 거점에 막히면 옆으로 돌아간다
-            if (phase != Phase.Prep && V2.Dist(p.pos, before) < step * .7f && V2.Dist(p.pos, core.pos) < core.radius + p.radius + .1f)
+            // 신전에 막히면 옆으로 돌아간다
+            if (p.away && V2.Dist(p.pos, before) < step * .7f && V2.Dist(p.pos, core.pos) < core.radius + p.radius + .1f)
             { var o = (p.pos - core.pos).Norm; var side = V2.Dot(o.Right, d) >= 0 ? o.Right : o.Right * -1; p.pos = Clamp(before + side * step, p.radius); }
             return false;
         }
@@ -89,13 +89,13 @@ namespace JMGG.Core
             if (e.tauntedBy != null && now < e.tauntUntil && !e.tauntedBy.dead) return e.tauntedBy;
             if (e.zoneOwner != null)
             {
-                var o = e.zoneOwner; if (o.dead) { e.angry = false; return null; }
+                var o = e.zoneOwner; if (o.dead || o.away) { e.angry = false; return null; }
                 float d = V2.Dist(o.pos, e.pos); if (d < 4) e.angry = true; if (V2.Dist(e.pos, e.home) > 11 && d > 5) e.angry = false;
                 return e.angry ? o : null;
             }
             if (e.mob.aim == Spec.Aim.Base) return core;
             Player best = null; float near = e.mob.aim == Spec.Aim.PlayerThenBase && e.boss == null ? 8 : 999;
-            foreach (var p in players) { float d = V2.Dist(p.pos, e.pos); if (!p.dead && d < near) { near = d; best = p; } }
+            foreach (var p in players) { float d = V2.Dist(p.pos, e.pos); if (!p.dead && p.away && d < near) { near = d; best = p; } }
             return best != null ? (Unit)best : core;
         }
 
@@ -194,7 +194,7 @@ namespace JMGG.Core
             bool crit = rng.NextDouble() < Crit(p);
             float dmg = AttackPower(p) * pct * amp * (crit ? spec.critDamage : 1) * spec.defBase / (spec.defBase + e.def);
             if (e.zoneOwner != null) dmg *= spec.HuntMult(p.ch.cls, p.tier[0]); else if (Solo) dmg *= spec.soloDealt;
-            if (e.zoneOwner != null) foreach (var o in enemies) if (o.zoneOwner == e.zoneOwner && o.pack == e.pack) o.angry = true;
+            if (e.zoneOwner != null) foreach (var o in enemies) if (o.zoneOwner == e.zoneOwner) o.angry = true;
             p.dealt += Math.Min(dmg, e.hp); e.hp -= dmg; Emit(new GameEvent { type = Ev.Damage, unit = e, other = p, value = dmg, crit = crit, pos = e.pos });
             if (e.hp <= 0) Kill(e, p);
         }
@@ -204,12 +204,11 @@ namespace JMGG.Core
             if (e.dead) return; e.dead = true; e.hp = 0; if (by != null) by.kills++;
             if (e.mark != null) telegraphs.Remove(e.mark);
             Emit(new GameEvent { type = Ev.Death, unit = e, pos = e.pos });
-            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner, e.pack, e.slot)); }
+            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner, e.slot)); }
         }
 
         void HurtBy(Enemy e, Unit t, float dmg)
         {
-            if (phase != Phase.Prep && phase != Phase.Fight) return;
             dmg *= 1 - e.Get(Buff.Weak, now); if (t is Player p) HurtPlayer(p, dmg); else HurtCore(dmg);
         }
 
@@ -218,12 +217,12 @@ namespace JMGG.Core
         void HurtPlayer(Player p, float dmg)
         {
             if (p.dead) return;
-            dmg *= spec.defBase / (spec.defBase + Defense(p)) * (1 - p.Get(Buff.Guard, now)) * (1 - FieldGuard(p, 0)); if (Solo && phase == Phase.Fight) dmg *= spec.soloTaken;
+            dmg *= spec.defBase / (spec.defBase + Defense(p)) * (1 - p.Get(Buff.Guard, now)) * (1 - FieldGuard(p, 0)); if (Solo && p.away) dmg *= spec.soloTaken;
             if (p.ch.def.id == "Bulwark" && now >= p.nextBlock) { p.nextBlock = now + 5; dmg *= .5f; Emit(new GameEvent { type = Ev.Block, unit = p, pos = p.pos }); }
             p.taken += dmg; dmg = Absorb(p, dmg); p.hp -= dmg; Emit(new GameEvent { type = Ev.Damage, unit = p, value = dmg, pos = p.pos });
             if (p.hp > 0) return;
             p.hp = 0; p.dead = true; p.deaths++; p.channel = 0; p.hasMove = false; p.focus = null; p.dashEnd = 0; p.ClearBuffs();
-            p.respawnAt = now + (Solo && phase == Phase.Fight ? spec.soloRespawn : spec.respawn); Emit(new GameEvent { type = Ev.Death, unit = p, pos = p.pos });
+            p.respawnAt = now + spec.respawn; Emit(new GameEvent { type = Ev.Death, unit = p, pos = p.pos });
         }
 
         void HurtCore(float dmg)

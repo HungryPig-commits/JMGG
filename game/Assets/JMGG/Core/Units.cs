@@ -23,7 +23,7 @@ namespace JMGG.Core
         public float Shield(float now) => shieldUntil > now ? shield : 0;
     }
 
-    public class BaseCore : Unit { public BaseCore() { radius = 2.2f; } }
+    public class BaseCore : Unit { public BaseCore() { radius = 3; } }
 
     public class Player : Unit
     {
@@ -44,13 +44,15 @@ namespace JMGG.Core
         public float dealt, taken, healed; public int kills, deaths; public float silverEarned;
 
         public V2 Home; // 본인 구역의 가운데
-        public int huntStage = 1; public float springReady; // 고른 사냥 스테이지, 회복 샘을 다시 쓸 수 있는 때
+        public int huntStage = 1, huntCount; public float springReady; // 고른 사냥 스테이지와 마리 수, 회복 샘을 다시 쓸 수 있는 때
+        public bool away; // 공용 전투구역에 있으면 참, 본인 구역이면 거짓
+        public float portalReady, portalNotice; public int warps; // 포탈을 다시 쓸 수 있는 때, 잠김 안내를 다시 띄울 때, 순간이동한 횟수
     }
 
     public class Enemy : Unit
     {
         public Spec.Mob mob; public Spec.Boss boss; public string name;
-        public Player zoneOwner; public int pack, slot; // 본인 구역 몬스터일 때 어느 자리의 몇 번째인지
+        public Player zoneOwner; public int slot; // 본인 구역 몬스터일 때 몇 번째 자리인지
         public float atk, nextAttack, strikeAt; public Unit target;
         public Player tauntedBy; public float tauntUntil;
         public bool angry; public V2 home;
@@ -81,7 +83,7 @@ namespace JMGG.Core
         }
     }
 
-    public enum Ev { Damage, Heal, Cast, Attack, Death, Spawn, LevelUp, Message, Phase, Silver, Dive, React, Revive, Bought, Block, Boom, Spring }
+    public enum Ev { Damage, Heal, Cast, Attack, Death, Spawn, LevelUp, Message, Phase, Silver, Dive, React, Revive, Bought, Block, Boom, Spring, Warp }
 
     /// <summary>화면에 알리는 일. 전투 규칙은 화면을 모르고, 화면은 이것만 보고 그린다.</summary>
     public struct GameEvent { public Ev type; public Unit unit, other; public int key; public float value; public bool crit; public V2 pos, dir; public string text; }

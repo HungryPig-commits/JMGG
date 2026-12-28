@@ -67,7 +67,7 @@
   "damage_dealt": 1.3,
   "damage_taken": 0.75,
   "base_damage_taken": 0.75,
-  "respawn_sec": 6,
+  "respawn_sec": 10,
   "applies": "싱글 모드의 웨이브와 보스전. 본인 구역 제외"
  },
  "damage_rule": {
@@ -103,7 +103,7 @@
   "hp_per_level": 1.06,
   "base_attack": 10.0,
   "regen_pct_per_sec": 0.5,
-  "respawn_sec": 15,
+  "respawn_sec": 10,
   "base_crit": 0.1
  },
  "gear": [
@@ -825,7 +825,8 @@
   "personal_zone": "사냥 몬스터는 고른 사냥 스테이지의 값을 그대로 쓴다. 웨이브 스테이지 배수와 난이도 배수는 받지 않는다"
  },
  "hunt": {
-  "camps": 3,
+  "max_count": 4,
+  "default_count": 3,
   "respawn_sec": 3,
   "stages": [
    {
@@ -833,7 +834,6 @@
     "hp": 16.0,
     "atk": 0.8,
     "def": 0.0,
-    "pack": 3,
     "silver": 0.4,
     "xp": 0.4,
     "move": 3.4,
@@ -844,7 +844,6 @@
     "hp": 25.0,
     "atk": 1.2,
     "def": 0.0,
-    "pack": 3,
     "silver": 0.64,
     "xp": 0.64,
     "move": 3.2,
@@ -855,7 +854,6 @@
     "hp": 39.0,
     "atk": 1.8,
     "def": 1.0,
-    "pack": 3,
     "silver": 0.97,
     "xp": 0.97,
     "move": 3,
@@ -866,7 +864,6 @@
     "hp": 61.0,
     "atk": 2.6,
     "def": 0.0,
-    "pack": 3,
     "silver": 1.4,
     "xp": 1.4,
     "move": 2.6,
@@ -877,7 +874,6 @@
     "hp": 93.0,
     "atk": 3.8,
     "def": 0.0,
-    "pack": 3,
     "silver": 2,
     "xp": 2,
     "move": 3,
@@ -888,7 +884,6 @@
     "hp": 140.0,
     "atk": 5.4,
     "def": 1.0,
-    "pack": 3,
     "silver": 2.8,
     "xp": 2.8,
     "move": 2.6,
@@ -899,7 +894,6 @@
     "hp": 210.0,
     "atk": 7.6,
     "def": 0.0,
-    "pack": 3,
     "silver": 3.8,
     "xp": 3.8,
     "move": 4,
@@ -910,7 +904,6 @@
     "hp": 310.0,
     "atk": 10.5,
     "def": 1.0,
-    "pack": 3,
     "silver": 5.2,
     "xp": 5.2,
     "move": 3,

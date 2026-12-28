@@ -17,8 +17,11 @@ namespace JMGG.Core
         public const float XpPerLevel = 88, WaveXp = 28;
 
         // 자리
-        public const float ArenaRadius = 27, SpawnDistance = 24, ZoneRadius = 17, ZoneSpacing = 60, ZoneY = -120;
-        public const float CampDistance = 10.5f, GatherWarning = 10, RewardSeconds = 4;
+        public const float ArenaRadius = 42, SpawnDistance = 38, BossDistance = 26, ZoneRadius = 17, ZoneSpacing = 60, ZoneY = -120;
+        public const float CampDistance = 10, RewardSeconds = 4, ReturnSeconds = 3;
+
+        // 포탈과 소집
+        public const float PortalDistance = 11, PortalRadius = 1.3f, GatherSeconds = 5, GatherWarning = 15;
         public const float HuntSwitch = 1; // 사냥 스테이지를 바꾼 뒤 새 몬스터가 나올 때까지
     }
 }
