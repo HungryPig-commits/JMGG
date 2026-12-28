@@ -18,7 +18,8 @@ namespace JMGG
         readonly Dictionary<Unit, Bar> bars = new Dictionary<Unit, Bar>(); readonly List<Unit> gone = new List<Unit>();
         Text title, timer, left, name, level, silver, stats, toast, tip, tipTitle, respawn; Bar core, boss, hp, xp; GameObject bossBox, shop, tipBox, cheat; Button ready; float toastLeft, coreFlash; Image coreBox;
 
-        public bool ShopOpen { get => shop.activeSelf; set => shop.SetActive(value); }
+        /// <summary>상점을 열어 두었는지. 살 수 있는 정비 시간에만 실제로 보인다.</summary>
+        public bool ShopOpen = true;
         public void ToggleCheat() => cheat.SetActive(!cheat.activeSelf);
 
         static readonly string[] SlotNames = { "무기", "모자", "갑옷", "신발", "장갑", "장신구" };
@@ -28,7 +29,7 @@ namespace JMGG
         {
             match = m; this.me = me; this.cam = cam; world = UiKit.Canvas("WorldUI", 5); worldRect = (RectTransform)world.transform; world.GetComponent<GraphicRaycaster>().enabled = false; canvas = UiKit.Canvas("HUD", 10);
             for (int i = 0; i < 48; i++) { var t = UiKit.Label(worldRect, "", V(.5f, .5f), default, V(260, 50), 24, Color.white, TextAnchor.MiddleCenter, true, true); t.gameObject.SetActive(false); pops.Add(new PopText { t = t, r = t.rectTransform }); }
-            BuildTop(); BuildBottom(); BuildShop(); BuildCheat(); ShopOpen = true;
+            BuildTop(); BuildBottom(); BuildShop(); BuildCheat();
         }
 
         // ---------- 위 ----------
@@ -69,11 +70,11 @@ namespace JMGG
         // ---------- 상점 ----------
         void BuildShop()
         {
-            var p = UiKit.Box(canvas.transform, "Shop", V(1, .5f), V(-14, 40), V(420, 640)); UiKit.Image(p, UiKit.Panel, true, true); shop = p.gameObject;
+            var p = UiKit.Box(canvas.transform, "Shop", V(1, .5f), V(-14, 40), V(420, 676)); UiKit.Image(p, UiKit.Panel, true, true); shop = p.gameObject;
             UiKit.Label(p, "상점", V(0, 1), V(20, -14), V(200, 34), 25, UiKit.Text, TextAnchor.MiddleLeft, true); UiKit.Label(p, "정비 시간에만 살 수 있습니다", V(1, 1), V(-20, -16), V(260, 30), 15, UiKit.Dim, TextAnchor.MiddleRight); float y = -60;
             for (int i = 0; i < 6; i++)
             {
-                var slot = (Slot)i; float h = i < 4 ? 78 : 118; var r = UiKit.Box(p, SlotNames[i], V(.5f, 1), V(0, y), V(392, h)); UiKit.Image(r, UiKit.PanelLight); var row = new ShopRow(); rows.Add(row);
+                var slot = (Slot)i; float h = i < 4 ? 78 : 126; var r = UiKit.Box(p, SlotNames[i], V(.5f, 1), V(0, y), V(392, h)); UiKit.Image(r, UiKit.PanelLight); var row = new ShopRow(); rows.Add(row);
                 UiKit.Label(r, SlotNames[i], V(0, 1), V(14, -8), V(120, 28), 19, UiKit.Text, TextAnchor.MiddleLeft, true); row.now = UiKit.Label(r, "", V(0, 1), V(14, -38), V(250, 30), 16, UiKit.Dim, TextAnchor.MiddleLeft);
                 row.buy = UiKit.Button(UiKit.Box(r, "Buy", V(1, 1), V(-12, -12), V(116, 54)), UiKit.Accent, "", 17, () => match.Buy(me, slot)); row.price = UiKit.TextOf(row.buy);
                 if (i == 4) { Kind(r, row, 0, 2, "공격속도", () => match.ChooseGloves(me, false)); Kind(r, row, 1, 2, "스킬 가속", () => match.ChooseGloves(me, true)); }
@@ -105,7 +106,7 @@ namespace JMGG
         public void Tick(float dt, float alpha, WorldView view)
         {
             bool prep = match.InPrep, fight = match.phase == Phase.Fight, isBoss = match.spec.IsBoss(match.stage);
-            title.text = "스테이지 " + match.stage + " / " + Rules.LastStage + "   " + (prep ? isBoss ? "보스 준비" : "정비 시간" : fight ? isBoss ? "보스전" : "웨이브" : "방어 성공"); left.text = prep ? "사냥으로 실버를 모아 장비와 스킬을 사세요" : fight ? isBoss ? "제한시간이 지나면 거점을 직접 공격합니다" : "남은 적 " + match.EnemiesLeft : "곧 본인 구역으로 돌아갑니다";
+            title.text = "스테이지 " + match.stage + " / " + Rules.LastStage + "   " + (prep ? isBoss ? "보스 준비" : "정비 시간" : fight ? isBoss ? "보스전" : "웨이브" : "방어 성공"); left.text = prep ? "실버를 모아 장비와 스킬을 사세요" : fight ? isBoss ? "시간이 지나면 거점을 공격합니다" : "남은 적 " + match.EnemiesLeft : "곧 본인 구역으로 돌아갑니다";
             int s = Mathf.CeilToInt(match.TimeLeft); timer.text = s / 60 + ":" + (s % 60).ToString("00"); timer.color = prep && s <= 10 || fight && s <= 10 ? UiKit.Bad : UiKit.Gold;
             core.Set(match.core.hp / match.core.maxHp, match.core.Shield(match.now) / match.core.maxHp); core.text.text = "거점  " + match.core.hp.ToString("N0") + " / " + match.core.maxHp.ToString("N0"); coreFlash = Mathf.MoveTowards(coreFlash, 0, dt * 3); coreBox.color = Color.Lerp(UiKit.Panel, Art.Hex("7a2020", .95f), coreFlash);
             bool hasBoss = match.boss != null && !match.boss.dead; bossBox.SetActive(hasBoss); if (hasBoss) { boss.Set(match.boss.hp / match.boss.maxHp); boss.text.text = match.boss.name + "   " + Mathf.CeilToInt(100 * match.boss.hp / match.boss.maxHp) + "%"; }
@@ -118,7 +119,8 @@ namespace JMGG
                 if (!open) { bool can = match.WhyNotUnlock(me, i) == null; k.price.text = can ? "배우기\n" + match.SkillPrice(i) : "잠김\n" + match.SkillPrice(i); k.price.color = can ? UiKit.Gold : UiKit.Dim; k.button.targetGraphic.color = can ? UiKit.Gold : UiKit.Line; } else k.button.targetGraphic.color = me.cd[i] > 0 ? UiKit.Line : Art.Hex("7f92bf");
             }
             stats.text = "공격력  " + match.AttackPower(me).ToString("N0") + "\n방어력  " + match.Defense(me).ToString("0") + "\n공격속도  +" + ((match.AttackSpeed(me) - 1) * 100).ToString("0") + "%\n스킬 가속  +" + (match.Haste(me) * 100).ToString("0") + "%\n치명타  " + (match.Crit(me) * 100).ToString("0") + "%\n체력 재생  1초 " + (match.Regen(me) * 100).ToString("0.0") + "%\n회복 효과  +" + ((match.Support(me) - 1) * 100).ToString("0") + "%\n이동속도  " + match.MoveSpeed(me).ToString("0.0");
-            if (ShopOpen) for (int i = 0; i < 6; i++)
+            bool showShop = ShopOpen && prep; if (shop.activeSelf != showShop) shop.SetActive(showShop);
+            if (showShop) for (int i = 0; i < 6; i++)
             {
                 var r = rows[i]; var slot = (Slot)i; int t = me.tier[i]; string no = match.WhyNotBuy(me, slot); r.now.text = t + "등급  " + Effect(slot, t) + (t < 6 ? "\n<color=#6adf8a>" + (t + 1) + "등급  " + Effect(slot, t + 1) + "</color>" : ""); r.price.text = t >= 6 ? "최고 등급" : t + 1 > match.unlockedTier ? "보스 뒤 열림" : "실버 " + match.GearPrice(slot, t + 1); r.buy.interactable = no == null;
                 for (int j = 0; j < r.kinds.Count; j++) { bool on = i == 4 ? me.glovesHaste == (j == 1) : me.trinket == j; r.kinds[j].targetGraphic.color = on ? UiKit.Accent : UiKit.Line; r.kinds[j].interactable = prep || on; }

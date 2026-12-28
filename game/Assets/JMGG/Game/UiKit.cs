@@ -33,7 +33,7 @@ namespace JMGG
         public static Canvas Canvas(string name, int order)
         {
             var go = new GameObject(name); var c = go.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = order;
-            var s = go.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.matchWidthOrHeight = .5f; go.AddComponent<GraphicRaycaster>();
+            var s = go.AddComponent<CanvasScaler>(); s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920, 1080); s.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand; go.AddComponent<GraphicRaycaster>();
             if (EventSystem.current == null) { var es = new GameObject("EventSystem"); es.AddComponent<EventSystem>(); es.AddComponent<StandaloneInputModule>(); }
             return c;
         }
@@ -58,7 +58,7 @@ namespace JMGG
         public static Button Button(RectTransform r, Color c, string text, int fontSize, Action click)
         {
             var img = Image(r, c, true, true); var b = r.gameObject.AddComponent<Button>(); b.targetGraphic = img; var cb = b.colors; cb.highlightedColor = new Color(1.18f, 1.18f, 1.18f); cb.pressedColor = new Color(.8f, .8f, .8f); cb.disabledColor = new Color(.5f, .5f, .5f, .8f); cb.fadeDuration = .05f; b.colors = cb; b.navigation = new Navigation { mode = Navigation.Mode.None };
-            b.onClick.AddListener(() => click()); if (text != null) { var t = Label(r, text, Vector2.one * .5f, Vector2.zero, Vector2.zero, fontSize, Text, TextAnchor.MiddleCenter, true); var tr = t.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = tr.offsetMax = Vector2.zero; }
+            b.onClick.AddListener(() => { if (UnityEngine.EventSystems.EventSystem.current != null) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null); click(); }); if (text != null) { var t = Label(r, text, Vector2.one * .5f, Vector2.zero, Vector2.zero, fontSize, Text, TextAnchor.MiddleCenter, true); var tr = t.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = tr.offsetMax = Vector2.zero; }
             return b;
         }
         public static Text TextOf(Button b) => b.GetComponentInChildren<Text>();

@@ -20,6 +20,7 @@ namespace JMGG
             mixer = AnimationMixerPlayable.Create(graph, clips.Count); AnimationPlayableOutput.Create(graph, "Body", animator).SetSourcePlayable(mixer);
             for (int i = 0; i < clips.Count; i++) { var p = AnimationClipPlayable.Create(graph, clips[i]); plays.Add(p); graph.Connect(p, 0, mixer, i); mixer.SetInputWeight(i, 0); }
             idle = Find("Idle"); run = Find("Run"); if (clips.Count > 0) { current = idle >= 0 ? idle : 0; mixer.SetInputWeight(current, 1); } graph.Play();
+            model.AddComponent<ClipGraphCleaner>().player = this;
         }
         int Find(string n) => clips.FindIndex(c => c.name == n);
 
@@ -44,5 +45,12 @@ namespace JMGG
             for (int i = 0; i < clips.Count; i++) mixer.SetInputWeight(i, Mathf.MoveTowards(mixer.GetInputWeight(i), i == current ? 1 : 0, dt * 10));
         }
         public void Destroy() { if (graph.IsValid()) graph.Destroy(); }
+    }
+
+    /// <summary>모델이 사라지거나 실행을 멈출 때 재생 그래프를 같이 지운다.</summary>
+    public class ClipGraphCleaner : MonoBehaviour
+    {
+        public ClipPlayer player;
+        void OnDestroy() { player?.Destroy(); }
     }
 }

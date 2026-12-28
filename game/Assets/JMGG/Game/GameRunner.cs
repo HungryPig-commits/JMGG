@@ -9,7 +9,7 @@ namespace JMGG
     {
         static readonly KeyCode[] SkillKeys = { KeyCode.Q, KeyCode.W, KeyCode.E, KeyCode.R, KeyCode.T };
         Spec spec; Match match; Player me; Hud hud; WorldView view; Menu menu; Camera cam;
-        float pending, zoom = 19, moveRepeat; int aiming = -1; Vector3 look; bool paused, ended; float beforePause = 1;
+        float pending, zoom = 21, fight, moveRepeat; int aiming = -1; Vector3 look; bool paused, ended; float beforePause = 1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { new GameObject("JMGG").AddComponent<GameRunner>(); }
@@ -50,7 +50,9 @@ namespace JMGG
         {
             var at = Art.World(V2.Lerp(me.prev, me.pos, alpha)); look = (look - at).magnitude > 12 ? at : Vector3.Lerp(look, at, 1 - Mathf.Exp(-10 * Time.deltaTime));
             if (!paused) zoom = Mathf.Clamp(zoom - Input.mouseScrollDelta.y * 1.4f, 12, 30); var rot = Quaternion.Euler(56, 0, 0); var shake = SkillEffectPlayer.Shake * Time.timeScale;
-            cam.transform.SetPositionAndRotation(look + Vector3.up - rot * Vector3.forward * zoom + new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake), 0), rot);
+            // 전투 때는 뒤로 물러나 위에서 내려오는 적과 보스가 안내판에 가리지 않게 한다
+            fight = Mathf.MoveTowards(fight, match.InPrep ? 0 : 1, Time.deltaTime * 1.5f);
+            cam.transform.SetPositionAndRotation(look + Vector3.up + Vector3.forward * (4 * fight) - rot * Vector3.forward * (zoom + 6 * fight) + new Vector3(Random.Range(-shake, shake), Random.Range(-shake, shake), 0), rot);
         }
 
         bool MouseGround(out V2 at)
@@ -69,10 +71,12 @@ namespace JMGG
 
         void Commands()
         {
+            if (Input.GetKeyDown(KeyCode.S)) match.Stop(me); if (Input.GetKeyDown(KeyCode.B)) { if (match.InPrep) hud.ShopOpen = !hud.ShopOpen; else hud.Toast("상점은 정비 시간에만 열립니다"); }
+            if (Input.GetKeyDown(KeyCode.Space)) match.Ready(me); if (Input.GetKeyDown(KeyCode.F1)) hud.ToggleCheat();
             if (!MouseGround(out var at)) return; bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             if (Input.GetMouseButtonDown(1) && !overUi) { aiming = -1; view.HideAim(); var e = UnderMouse(); if (e != null) match.Attack(me, e); else match.Move(me, at); moveRepeat = .15f; }
             else if (Input.GetMouseButton(1) && !overUi && me.focus == null && (moveRepeat -= Time.deltaTime) <= 0) { match.Move(me, at); moveRepeat = .1f; }
-            if (Input.GetKeyDown(KeyCode.A)) match.Move(me, at, true); if (Input.GetKeyDown(KeyCode.S)) match.Stop(me); if (Input.GetKeyDown(KeyCode.B)) hud.ShopOpen = !hud.ShopOpen; if (Input.GetKeyDown(KeyCode.Space)) match.Ready(me); if (Input.GetKeyDown(KeyCode.F1)) hud.ToggleCheat();
+            if (Input.GetKeyDown(KeyCode.A)) match.Move(me, at, true);
 
             for (int i = 0; i < 5; i++)
                 if (Input.GetKeyDown(SkillKeys[i])) { if (me.unlocked[i]) aiming = i; else hud.Toast(match.InPrep ? "아래 스킬 칸을 눌러 배우세요. 실버 " + match.SkillPrice(i) : "아직 배우지 않은 스킬입니다"); }
