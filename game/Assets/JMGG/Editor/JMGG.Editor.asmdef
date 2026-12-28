@@ -1,0 +1,1 @@
+{ "name": "JMGG.Editor", "rootNamespace": "JMGG.EditorTools", "references": [], "includePlatforms": ["Editor"], "excludePlatforms": [], "autoReferenced": true, "noEngineReferences": false }

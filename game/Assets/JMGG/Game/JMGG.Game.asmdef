@@ -1,0 +1,1 @@
+{ "name": "JMGG.Game", "rootNamespace": "JMGG", "references": ["JMGG.Core", "UnityEngine.UI"], "includePlatforms": [], "excludePlatforms": [], "autoReferenced": true, "noEngineReferences": false }
