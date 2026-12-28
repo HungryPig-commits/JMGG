@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>기본 캐릭터 6종 미리보기</title>
+<meta name="claude:search" content="게임 캐릭터 여섯 명의 3D 모델, 동작, 스킬 아이콘과 스킬 이펙트를 직접 눌러 보는 화면. 캐릭터를 고르고 Q, W, E, R, T를 누르면 동작과 이펙트가 함께 재생된다. 3D character and skill effect viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--c:#2f7a5c;--hi:#c8ffd8}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#1b2436;color:#fff;font:16px/1.5 "Gothic A1",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+h1{font:400 clamp(32px,5vw,50px)/1.05 Jua,sans-serif;margin:0;text-shadow:0 2px 14px #0009}
+#who{position:fixed;left:20px;top:92px;max-width:min(340px,70vw);pointer-events:none}#who p{margin:6px 0 0;text-shadow:0 1px 6px #000c}
+#tabs{position:fixed;top:0;left:0;right:0;display:flex;overflow-x:auto;background:#101827d9;scrollbar-width:none}
+#tabs button{flex:1 0 auto;height:72px;display:flex;align-items:center;justify-content:center;gap:6px;font-family:Jua,sans-serif;font-size:17px;white-space:nowrap;padding:0 8px;opacity:.7}
+#tabs button[aria-pressed=true]{background:var(--c);opacity:1}#tabs img{height:66px;width:46px;flex:none;object-fit:cover;object-position:50% 12%}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 12px 14px;background:linear-gradient(#10182700,#101827e6 40%);display:grid;gap:10px;justify-items:center}
+#skills{display:flex;gap:8px;align-items:flex-start}#skills button{position:relative;width:clamp(50px,13.6vw,84px);text-align:center}
+#skills img{width:100%;display:block;border-radius:16%;transition:transform .12s}#skills button:hover img{transform:translateY(-3px)}#skills button.on img{box-shadow:0 0 0 3px #fff,0 0 22px var(--hi)}
+#skills b{position:absolute;left:4px;top:4px;background:#101827;border-radius:6px;min-width:24px;font:400 16px/24px Jua,sans-serif;padding:0 4px}
+#skills span{display:block;font-size:13px;line-height:1.25;margin-top:4px;word-break:keep-all}
+#ctl{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#ctl button{min-height:44px;padding:0 14px;border-radius:10px;background:#ffffff24;font-weight:600;font-size:15px}#ctl button[aria-pressed=true]{background:#fff;color:#152033}
+#load{position:fixed;inset:0;background:#1b2436;display:grid;place-content:center;text-align:center;gap:12px;z-index:5;padding:20px}#load i{display:block;height:10px;width:min(360px,80vw);background:#ffffff22;border-radius:5px;overflow:hidden}#load i::after{content:"";display:block;height:100%;width:var(--p,0%);background:#ffd966}
+@media(max-height:560px){#who p{display:none}#skills span{display:none}#skills button{width:56px}}
+@media(max-width:560px){#who{top:82px;left:14px}#skills{gap:5px}#ctl button{padding:0 11px;font-size:14px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head><body>
+<canvas id="cv" aria-label="3D 캐릭터 화면"></canvas>
+<nav id="tabs" aria-label="캐릭터"></nav>
+<div id="who"><h1 id="nm"></h1><p id="ds"></p></div>
+<div id="bar"><div id="skills"></div><div id="ctl"></div></div>
+<div id="load"><h1>캐릭터를 불러오는 중</h1><i id="pg"></i><p id="lt">잠시만 기다려 주세요.</p></div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {FxRenderer} from './fx.js';
+const $=i=>document.getElementById(i);
+const C=[
+ ['Falconer','매사냥꾼','딜러. 매가 함께 싸웁니다.','#2f7a5c','#c8ffd8','매의 눈'],
+ ['Swiftblade','쾌검사','딜러. 적의 빈틈을 찾아 찌릅니다.','#96283c','#ffc0a8','빈틈'],
+ ['Alchemist','연금술사','딜러. 약병을 섞어 폭발시킵니다.','#5d3aa0','#e6c8ff','혼합 반응'],
+ ['Bulwark','방벽기사','탱커. 방패를 땅에 꽂아 벽을 세웁니다.','#2b5a9c','#bfe4ff','방패 막기'],
+ ['Gladiator','검투사','탱커. 둘러싸일수록 단단해집니다.','#a34a1e','#ffd8a0','투기장의 투지'],
+ ['Bard','음유시인','서포터. 노래가 나를 따라다닙니다.','#187a80','#c8fff4','격려의 선율']];
+// 허수아비 자리 [x,z]
+const T0=[[0,5],[-1.7,5.6],[1.7,5.6]],TG={Falconer_Q:[[0,4],[0,6.6],[1.9,5.5]],Falconer_E:[[0,2.4],[-1.1,2.4],[1.1,2.4]],Falconer_R:[[0,6],[-1.9,6.6],[1.9,6.6]],Swiftblade_Q:[[0,3],[-1.8,3.8],[1.8,3.8]],Swiftblade_W:[[0,2.6],[.2,4.4],[-1.7,3.6]],Swiftblade_E:[[0,2.2],[-1.5,1.6],[1.5,1.6]],Swiftblade_R:[[0,2.7],[-1.7,3.2],[1.7,3.2]],Alchemist_T:[[0,6],[-2.4,7],[2.4,7]],Alchemist_E:[[0,2],[-1.5,1.4],[1.5,1.4]],Bulwark_Q:[[0,2.1],[-1.6,2.8],[1.6,2.8]],Bulwark_W:[[0,3.9],[-1.8,4.2],[1.8,4.2]],Bulwark_E:[[0,3],[-1.7,3.6],[1.7,3.6]],Bulwark_R:[[0,2.8],[-2.3,2],[2.3,2]],Bulwark_T:[[0,7.4],[-2.6,7.2],[2.6,7.2]],Gladiator_Q:[[0,2.4],[-1.9,1.5],[1.9,1.5]],Gladiator_W:[[0,7],[-2,6],[2,6]],Gladiator_E:[[0,8.2],[-1.9,7.6],[1.9,7.6]],Gladiator_R:[[0,2.6],[-1.9,2],[1.9,2]],Gladiator_T:[[0,3],[-2.4,2],[2.4,2]],Bard_Q:[[0,6],[-1.9,6.6],[1.9,6.6]],Bard_W:[[0,3],[-1.8,3.6],[1.8,3.6]],Bard_R:[[0,2.8],[-2.4,2],[2.4,2]],Bard_T:[[0,4],[-3,3.4],[3,3.4]]};
+const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const S=new THREE.Scene();S.background=new THREE.Color('#2b3a55');S.fog=new THREE.Fog('#2b3a55',16,42);
+S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.42;
+const cam=new THREE.PerspectiveCamera(38,1,.1,120),oc=new OrbitControls(cam,cv);oc.enableDamping=true;oc.maxPolarAngle=1.5;oc.minDistance=2;oc.maxDistance=24;oc.enablePan=false;
+S.add(new THREE.HemisphereLight('#cfe0ff','#5a4a48',1.0));
+const sun=new THREE.DirectionalLight('#fff0d8',2.3);sun.position.set(-6,11,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,far:30});sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;S.add(sun);
+{ // 훈련장 바닥
+ const k=1024,c=document.createElement('canvas');c.width=c.height=k;const g=c.getContext('2d');g.fillStyle='#4a5874';g.fillRect(0,0,k,k);let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ for(let q=0;q<9;q++){const r0=q*57,r1=r0+57,n=Math.max(1,q*7);for(let i=0;i<n;i++){const a=(i+(q%2)/2)/n*6.2832,b=a+6.2832/n,l=33+r()*9;g.fillStyle=`hsl(${218+r()*8} 20% ${l}%)`;g.beginPath();g.arc(512,512,r1-3,a+.006,b-.006);g.arc(512,512,Math.max(0,r0),b-.006,a+.006,true);g.fill()}}
+ g.lineWidth=6;g.strokeStyle='#8fa2c4';g.beginPath();g.arc(512,512,505,0,7);g.stroke();const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+ const d=new THREE.Mesh(new THREE.CylinderGeometry(13,13.4,.4,72),[new THREE.MeshStandardMaterial({color:'#39465f'}),new THREE.MeshStandardMaterial({map:t,roughness:.95}),new THREE.MeshStandardMaterial()]);d.position.set(0,-.2,2);d.receiveShadow=true;S.add(d);
+ const w=new THREE.Mesh(new THREE.CircleGeometry(60,48),new THREE.MeshStandardMaterial({color:'#2f4a45',roughness:1}));w.rotation.x=-Math.PI/2;w.position.y=-.3;S.add(w);
+ const st=new THREE.MeshStandardMaterial({color:'#6a7690',roughness:.9}),fl=new THREE.MeshBasicMaterial({color:'#7f6fff'});for(let i=0;i<10;i++){const a=i/10*6.283+.3,p=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,2.2+(i%3)*.8,8),st);p.position.set(Math.sin(a)*14.6,.8,2+Math.cos(a)*14.6);p.castShadow=true;S.add(p)}
+}
+const dum=T0.map(()=>{const g=new THREE.Group(),a=new THREE.MeshStandardMaterial({color:'#d8b26a',roughness:1}),b=new THREE.MeshStandardMaterial({color:'#8a5a38',roughness:1}),red=new THREE.MeshStandardMaterial({color:'#c8453a'});const m=(G,M,x,y,z,rx=0,rz=0)=>{const o=new THREE.Mesh(G,M);o.position.set(x,y,z);o.rotation.set(rx,0,rz);o.castShadow=true;g.add(o)};
+ m(new THREE.CylinderGeometry(.06,.06,.7,8),b,0,.35,0);m(new THREE.CylinderGeometry(.27,.21,.75,14),a,0,.98,0);m(new THREE.SphereGeometry(.22,16,12),a,0,1.55,0);m(new THREE.CylinderGeometry(.05,.05,1.15,8),b,0,1.15,0,0,Math.PI/2);m(new THREE.TorusGeometry(.265,.025,8,24),red,0,1.15,0,Math.PI/2);m(new THREE.TorusGeometry(.235,.025,8,24),red,0,.8,0,Math.PI/2);m(new THREE.CylinderGeometry(.3,.34,.08,14),b,0,.04,0);g.visible=false;S.add(g);return g});
+let FX,E,models={},cur=-1,act=null,play=null,near=true,speed=1,loop=false,camT=null,loco='Idle',zoom=1;
+const files=[];const get=async(u,type)=>{const r=await fetch(u);if(!r.ok)throw new Error(u);const rd=r.body.getReader(),p=[];for(;;){const{done,value}=await rd.read();if(done)break;p.push(value);got+=value.length;$('pg').style.setProperty('--p',Math.min(100,got/TOTAL*100)+'%')}const b=new Blob(p);return type==='json'?JSON.parse(await b.text()):b.arrayBuffer()};
+let got=0;const TOTAL=__TOTAL__;
+self.createImageBitmap=undefined;const gl=new GLTFLoader();
+async function model(n){if(models[n])return models[n];const g=await gl.parseAsync(await get(`models/${n}.glb`),'');const o=g.scene;o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;const a=m.material;if(a.emissiveIntensity>1)a.emissiveIntensity=1.1;if(a.name.endsWith('Metal')){a.metalness=.75;a.envMapIntensity=2.2}}});o.visible=false;S.add(o);const mx=new THREE.AnimationMixer(o),clips={};for(const c of g.animations)clips[c.name.split('_').pop()]=mx.clipAction(c);return models[n]={o,mx,clips,bird:o.getObjectByName('Falcon')}}
+function anim(name,sp=1,fade=.12){const m=models[C[cur][0]],a=m.clips[name];if(!a)return;const once=!['Idle','Run'].includes(name);a.reset();a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=once;a.timeScale=sp;a.fadeIn(fade).play();if(m.now&&m.now!==a)m.now.fadeOut(fade);m.now=a;m.name=name}
+function view(n,snap){near=n;$('v0').setAttribute('aria-pressed',n);$('v1').setAttribute('aria-pressed',!n);const w=innerWidth/innerHeight<.8?1.45:1;camT=n?{p:new THREE.Vector3(1.5*w,1.75,4.6*w),t:new THREE.Vector3(0,.86,0)}:{p:new THREE.Vector3(-7.4*w*zoom,6.8*w*zoom,-5.4*w*zoom),t:new THREE.Vector3(0,.4,2.6)};if(snap){cam.position.copy(camT.p);oc.target.copy(camT.t);camT=null}dum.forEach(d=>d.visible=!n)}
+function pick(i){if(i===cur)return;stop();if(cur>=0)models[C[cur][0]].o.visible=false;cur=i;const c=C[i];document.documentElement.style.setProperty('--c',c[3]);document.documentElement.style.setProperty('--hi',c[4]);$('nm').textContent=c[1];$('ds').textContent=c[2];models[c[0]].o.visible=true;document.querySelectorAll('#tabs button').forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ $('skills').innerHTML='PQWERT'.split('').map(k=>`<button data-k="${k}"><img src="icons/${c[0]}_${k}.png" alt=""><b>${k==='P'?'고유':k}</b><span>${k==='P'?c[5]:E[c[0]+'_'+k].ko}</span></button>`).join('');place(T0);loco='Idle';anim('Idle',1,0);marks()}
+function place(t){t.forEach(([x,z],i)=>{dum[i].position.set(-x,0,z);dum[i].rotation.y=0;dum[i].scale.setScalar(.88)})}
+function stop(){play=null;document.querySelectorAll('#skills .on').forEach(b=>b.classList.remove('on'))}
+function cast(k){if(k==='P'){view(true);$('ds').textContent=C[cur][2]+' 고유 능력은 늘 켜져 있어 이펙트가 따로 없습니다.';return}const id=C[cur][0]+'_'+k,e=E[id];stop();document.querySelector(`#skills [data-k=${k}]`)?.classList.add('on');const z=ZOOM[id]||1;if(near||z!==zoom){zoom=z;view(false)}place(TG[id]||T0);play={id,e,k,t:0,seq:(e.seq||[[0,e.anim,e.spd]]).slice(),back:false};loco='Idle';marks()}
+function marks(){document.querySelectorAll('#ctl [data-a]').forEach(b=>b.setAttribute('aria-pressed',!play&&loco===b.dataset.a))}
+$('ctl').innerHTML='<button id="v0">가까이 보기</button><button id="v1">전투 시점</button><button data-a="Idle">대기</button><button data-a="Run">달리기</button><button data-a="Attack">기본 공격</button><button data-a="Death">쓰러짐</button><button id="sl" aria-pressed="false">느리게</button><button id="lp" aria-pressed="false">반복</button>';
+$('v0').onclick=()=>view(true);$('v1').onclick=()=>view(false);$('sl').onclick=e=>{speed=speed===1?.35:1;e.currentTarget.setAttribute('aria-pressed',speed!==1)};$('lp').onclick=e=>{loop=!loop;e.currentTarget.setAttribute('aria-pressed',loop)};
+$('ctl').addEventListener('click',e=>{const a=e.target.dataset.a;if(a){stop();loco=a;anim(a);marks()}});
+$('skills').addEventListener('click',e=>{const b=e.target.closest('button');if(b)cast(b.dataset.k)});
+addEventListener('keydown',e=>{if(cur<0||e.ctrlKey||e.metaKey||e.altKey)return;const k={KeyQ:'Q',KeyW:'W',KeyE:'E',KeyR:'R',KeyT:'T'}[e.code];if(k){e.preventDefault();cast(k)}else if(/^Digit[1-6]$/.test(e.code))pick(+e.code[5]-1)});
+oc.addEventListener('start',()=>camT=null);
+const base=new THREE.Vector3();let camZ=0;const ZOOM={Alchemist_T:1.3,Bulwark_T:1.45,Bulwark_E:1.2,Bulwark_R:1.2,Gladiator_T:1.45,Bard_T:1.4,Bard_R:1.12};
+function step(dt){const m=models[C[cur][0]];
+ if(play){const p=play;while(p.seq.length&&p.t>=p.seq[0][0]){const[,a,s]=p.seq.shift();anim(a,s)}p.t+=dt;base.set(0,0,0);if(p.e.move){const M=p.e.move;let i=0;while(i<M.length-2&&p.t>M[i+1][0])i++;const f=Math.min(1,Math.max(0,(p.t-M[i][0])/(M[i+1][0]-M[i][0])));base.z=M[i][1]+(M[i+1][1]-M[i][1])*f;const h0=M[i][2],h1=M[i+1][2];base.y=h0+(h1-h0)*(h1>h0?1-(1-f)**2:f*f)}
+  if(m.now&&m.now.loop===THREE.LoopOnce&&m.now.time>=m.now.getClip().duration-.02&&!p.seq.length&&m.name!=='Idle')anim('Idle',1,.2);
+  if(p.t>p.e.dur){const k=p.k;stop();if(loop)cast(k);else{base.set(0,0,0);marks()}}}
+ else{base.set(0,0,0);if(m.name==='Attack'&&m.now.time>=m.now.getClip().duration-.02){loco='Idle';anim('Idle',1,.2);marks()}}
+ m.o.position.copy(base);m.mx.update(dt);if(m.bird){const h=play?.e.hide;m.bird.scale.setScalar(h&&play.t>h[1]&&play.t<h[2]?.001:1)}if(play?.id==='Gladiator_W')dum[0].position.z=7-5.1*Math.min(1,Math.max(0,(play.t-.74)/.38))**2;const ty=near?0:base.z*.55;camZ+=(ty-camZ)*(1-Math.exp(-dt*5));FX.draw(play?.e.fx,play?.t??0,cam,base)}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(!self.__hold)step(dt*speed);if(camT){const k=1-Math.exp(-dt*6);cam.position.lerp(camT.p,k);oc.target.lerp(camT.t,k);if(cam.position.distanceTo(camT.p)<.02)camT=null}oc.update();const s=FX.shake||0,x=(Math.random()-.5)*s,y=(Math.random()-.5)*s;cam.position.x+=x;cam.position.y+=y;cam.position.z+=camZ;R.render(S,cam);cam.position.x-=x;cam.position.y-=y;cam.position.z-=camZ;requestAnimationFrame(frame)}
+function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;const h=innerHeight;cam.setViewOffset(innerWidth,h,0,h*.045,innerWidth,h);cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+try{
+ E=(await get('effects.json','json')).effects;const names=new Set();for(const k in E)for(const e of E[k].fx){if(e.tex)names.add(e.tex);(e.frames||[]).forEach(f=>names.add(f))}names.add('soft');
+ const tl=new THREE.TextureLoader(),tex={};await Promise.all([...names].map(async n=>{const t=await tl.loadAsync(`textures/${n}.png`);t.colorSpace=THREE.NoColorSpace;t.anisotropy=4;tex[n]=t}));const w=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1);w.needsUpdate=true;tex._arc=w;FX=new FxRenderer(S,tex);
+ $('tabs').innerHTML=C.map((c,i)=>`<button data-i="${i}"><img src="icons/${c[0]}_face.png" alt="">${c[1]}</button>`).join('');$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)};
+ await Promise.all(C.map(c=>model(c[0])));pick(0);view(true,true);$('load').remove();requestAnimationFrame(frame);
+ self.__v={pick,cast,view,step,FX,cam,oc,S,R,E,render(){oc.update();cam.position.z+=camZ;R.render(S,cam);cam.position.z-=camZ}};
+}catch(e){console.error(e);$('lt').textContent='불러오지 못했습니다. 새로고침해 주세요.'}
+</script></body></html>
