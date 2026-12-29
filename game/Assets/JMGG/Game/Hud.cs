@@ -99,23 +99,23 @@ namespace JMGG
         // ---------- 사냥 스테이지 ----------
         void BuildHunt()
         {
-            int n = match.spec.hunt.Count; var p = UiKit.Box(canvas.transform, "Hunt", V(0, 1), V(14, -52), V(330, 150 + n * 46)); UiKit.Image(p, UiKit.Panel, true, true); hunt = p.gameObject;
+            int n = match.spec.hunt.Count; var p = UiKit.Box(canvas.transform, "Hunt", V(0, 1), V(14, -52), V(384, 150 + n * 46)); UiKit.Image(p, UiKit.Panel, true, true); hunt = p.gameObject;
             UiKit.Label(p, "사냥 스테이지", V(0, 1), V(18, -12), V(200, 32), 22, UiKit.Text, TextAnchor.MiddleLeft, true); UiKit.Label(p, "숫자 키 1~" + n, V(1, 1), V(-18, -12), V(140, 32), 15, UiKit.Dim, TextAnchor.MiddleRight);
-            UiKit.Label(p, "체력", V(1, 1), V(-86, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight); UiKit.Label(p, "실버", V(1, 1), V(-24, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight);
+            UiKit.Label(p, "공격력", V(1, 1), V(-86, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight); UiKit.Label(p, "체력", V(1, 1), V(-148, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight); UiKit.Label(p, "실버", V(1, 1), V(-24, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight);
             for (int i = 0; i < n; i++)
             {
-                int stage = i + 1; var m = match.spec.hunt[i]; var r = UiKit.Box(p, "Hunt" + stage, V(.5f, 1), V(0, -68 - i * 46), V(306, 40)); hunts.Add(UiKit.Button(r, UiKit.PanelLight, null, 0, () => match.ChooseHunt(me, stage)));
+                int stage = i + 1; var m = match.spec.hunt[i]; var r = UiKit.Box(p, "Hunt" + stage, V(.5f, 1), V(0, -68 - i * 46), V(360, 40)); hunts.Add(UiKit.Button(r, UiKit.PanelLight, null, 0, () => match.ChooseHunt(me, stage)));
                 UiKit.Label(r, stage.ToString(), V(0, .5f), V(12, 0), V(24, 32), 18, UiKit.Gold, TextAnchor.MiddleLeft, true); UiKit.Label(r, m.name, V(0, .5f), V(40, 0), V(150, 32), 17, UiKit.Text, TextAnchor.MiddleLeft, true);
-                UiKit.Label(r, m.hp.ToString("0"), V(1, .5f), V(-74, 0), V(60, 32), 17, UiKit.Text, TextAnchor.MiddleRight); UiKit.Label(r, m.silver.ToString("0.0"), V(1, .5f), V(-12, 0), V(56, 32), 17, UiKit.Gold, TextAnchor.MiddleRight);
+                UiKit.Label(r, m.atk.ToString("0.0"), V(1, .5f), V(-74, 0), V(60, 32), 17, Art.Hex("ff9a8a"), TextAnchor.MiddleRight); UiKit.Label(r, m.hp.ToString("0"), V(1, .5f), V(-136, 0), V(60, 32), 17, UiKit.Text, TextAnchor.MiddleRight); UiKit.Label(r, m.silver.ToString("0.0"), V(1, .5f), V(-12, 0), V(56, 32), 17, UiKit.Gold, TextAnchor.MiddleRight);
             }
-            UiKit.Label(p, "몬스터 마리 수", V(0, 0), V(18, 48), V(200, 26), 16, UiKit.Dim, TextAnchor.MiddleLeft); float w = (306 - 6 * (match.spec.huntMax - 1)) / (float)match.spec.huntMax;
+            UiKit.Label(p, "몬스터 마리 수", V(0, 0), V(18, 48), V(200, 26), 16, UiKit.Dim, TextAnchor.MiddleLeft); float w = (360 - 6 * (match.spec.huntMax - 1)) / (float)match.spec.huntMax;
             for (int i = 0; i < match.spec.huntMax; i++) { int c = i + 1; counts.Add(UiKit.Button(UiKit.Box(p, "Count" + c, V(0, 0), V(12 + i * (w + 6), 10), V(w, 36)), UiKit.PanelLight, c + "마리", 16, () => match.ChooseHuntCount(me, c))); }
         }
 
         // ---------- 시험 도구 ----------
         void BuildCheat()
         {
-            var p = UiKit.Box(canvas.transform, "Test", V(0, .5f), V(358, 60), V(230, 304)); UiKit.Image(p, UiKit.Panel, true, true); cheat = p.gameObject; UiKit.Label(p, "시험 도구 (F1)", V(0, 1), V(16, -10), V(200, 28), 18, UiKit.Gold, TextAnchor.MiddleLeft, true);
+            var p = UiKit.Box(canvas.transform, "Test", V(0, .5f), V(412, 60), V(230, 304)); UiKit.Image(p, UiKit.Panel, true, true); cheat = p.gameObject; UiKit.Label(p, "시험 도구 (F1)", V(0, 1), V(16, -10), V(200, 28), 18, UiKit.Gold, TextAnchor.MiddleLeft, true);
             void B(int i, string t, Action a) => UiKit.Button(UiKit.Box(p, t, V(.5f, 1), V(0, -46 - i * 42), V(204, 36)), UiKit.PanelLight, t, 16, a);
             B(0, "실버 +100", () => match.CheatSilver(me, 100)); B(1, "지금 단계 넘기기", () => match.CheatSkipPhase()); B(2, "첫 보스 앞으로", () => match.CheatStage(Rules.LastStage)); B(3, "느리게 / 원래대로", () => Time.timeScale = Time.timeScale < 1 ? 1 : .3f); B(4, "2배속 / 원래대로", () => Time.timeScale = Time.timeScale > 1 ? 1 : 2); B(5, "신전 / 본인 구역 이동", () => match.CheatWarp(me)); cheat.SetActive(false);
         }
