@@ -1,0 +1,11 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Ll]ogs/
+/[Oo]bj/
+/[Bb]uild*/
+/[Uu]ser[Ss]ettings/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.idea/
