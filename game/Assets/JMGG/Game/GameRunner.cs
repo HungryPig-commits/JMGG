@@ -32,7 +32,6 @@ namespace JMGG
         void TestNextHunt() { if (match != null) match.ChooseHunt(me, me.huntStage % match.spec.hunt.Count + 1); }
         void TestHurt() { if (match != null) me.hp = me.maxHp * .3f; }
         void TestAttack() { if (match != null) match.Move(me, match.CampPos(me), true); }
-        void TestNextCount() { if (match != null) match.ChooseHuntCount(me, me.huntCount % match.spec.huntMax + 1); }
         void TestPortal() { if (match != null) match.Move(me, me.away ? match.ReturnPos : match.PortalPos(me)); }
         void TestSkip() { if (match != null) match.CheatSkipPhase(); }
         void TestReady() { if (match != null) match.Ready(me); }

@@ -14,7 +14,6 @@ namespace JMGG.EditorTools
         [MenuItem("JMGG/바로 시작")] static void Begin() => Send("StartMatch");
         [MenuItem("JMGG/다음 사냥 스테이지")] static void NextHunt() => Send("TestNextHunt");
         [MenuItem("JMGG/첫 자리 공격")] static void Attack() => Send("TestAttack");
-        [MenuItem("JMGG/다음 마리 수")] static void NextCount() => Send("TestNextCount");
         [MenuItem("JMGG/포탈로 가기")] static void Portal() => Send("TestPortal");
         [MenuItem("JMGG/5초 뒤 시작")] static void Ready() => Send("TestReady");
         [MenuItem("JMGG/단계 넘기기")] static void Skip() => Send("TestSkip");

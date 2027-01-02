@@ -9,7 +9,7 @@ namespace JMGG.Core
 
         void TickPlayer(Player p)
         {
-            if (p.dead) { if (now >= p.respawnAt) { V2 at = p.away ? core.pos + new V2(0, -5) : p.Home; p.pos = p.prev = at; Revive(p, 1); } return; }
+            if (p.dead) { if (now >= p.respawnAt) { V2 at = p.away ? ArrivePos(p) : SpringPos(p); p.pos = p.prev = at; Revive(p, 1); } return; }
             p.hp = Math.Min(p.maxHp, p.hp + p.maxHp * Regen(p) * Step);
             for (int i = 0; i < 5; i++) p.cd[i] = Math.Max(0, p.cd[i] - Step);
             if (now < p.dashEnd) { p.pos = Clamp(V2.Lerp(p.dashFrom, p.dashTo, Math.Max(0, Math.Min(1, (now - p.dashStart) / (p.dashEnd - p.dashStart)))), p.radius); return; }
@@ -204,7 +204,7 @@ namespace JMGG.Core
             if (e.dead) return; e.dead = true; e.hp = 0; if (by != null) by.kills++;
             if (e.mark != null) telegraphs.Remove(e.mark);
             Emit(new GameEvent { type = Ev.Death, unit = e, pos = e.pos });
-            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner, e.slot)); }
+            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner)); }
         }
 
         void HurtBy(Enemy e, Unit t, float dmg)
@@ -214,10 +214,13 @@ namespace JMGG.Core
 
         float FieldGuard(Unit t, float extra) { float g = 0; foreach (var f in fields) if (f.guard > g && V2.Dist(f.pos, t.pos) <= f.radius + extra) g = f.guard; return g; }
 
+        // 한 대의 피해에서 방어력을 그대로 뺀다. 아무리 단단해도 1은 들어가고, 원래 1보다 약한 피해는 늘어나지 않는다.
+        public float Taken(Player p, float dmg) => Math.Max(Math.Min(spec.minTaken, dmg), dmg - Defense(p));
+
         void HurtPlayer(Player p, float dmg)
         {
             if (p.dead) return;
-            dmg *= spec.defBase / (spec.defBase + Defense(p)) * (1 - p.Get(Buff.Guard, now)) * (1 - FieldGuard(p, 0)); if (Solo && p.away) dmg *= spec.soloTaken;
+            dmg = Taken(p, dmg) * (1 - p.Get(Buff.Guard, now)) * (1 - FieldGuard(p, 0)); if (Solo && p.away) dmg *= spec.soloTaken;
             if (p.ch.def.id == "Bulwark" && now >= p.nextBlock) { p.nextBlock = now + 5; dmg *= .5f; Emit(new GameEvent { type = Ev.Block, unit = p, pos = p.pos }); }
             p.taken += dmg; dmg = Absorb(p, dmg); p.hp -= dmg; Emit(new GameEvent { type = Ev.Damage, unit = p, value = dmg, pos = p.pos });
             if (p.hp > 0) return;

@@ -18,7 +18,7 @@ static class Program
         var spec = new Spec(File.ReadAllText(Path.Combine(dir, "game/Assets/JMGG/Resources/JMGG/spec.json")));
         RuleTests(spec);
         Console.WriteLine(failed == 0 ? "규칙 시험 통과" : failed + "개 실패");
-        int seeds = args.Length > 0 ? int.Parse(args[0]) : 5; if (args.Length > 1) Bot.HuntFix = int.Parse(args[1]); if (args.Length > 2) Bot.CountFix = int.Parse(args[2]); // 세 번째 값은 마리 수. 두 번째 값을 주면 그 사냥 스테이지에만 머문다
+        int seeds = args.Length > 0 ? int.Parse(args[0]) : 5; if (args.Length > 1) Bot.HuntFix = int.Parse(args[1]); // 두 번째 값을 주면 그 사냥 스테이지에만 머문다
         foreach (var diff in new[] { "쉬움", "보통" })
         {
             Console.WriteLine("\n[" + diff + ", 혼자, 봇]  판마다 스테이지 끝의 시간과 거점, 마지막은 평균");
@@ -33,7 +33,7 @@ static class Program
                 }
                 Console.WriteLine($"{spec.chars[c].name,-6} 클리어 {wins}/{seeds}, 보스 {bossT / seeds:0}초, 보스 앞 레벨 {lv / seeds:0.0}, 실버 {silver / seeds:0}, 쓰러짐 {deaths / seeds:0.0}, 거점 {100 * core / seeds:0}%  ({sample})");
             }
-            Console.WriteLine("고른 사냥 스테이지 비율: " + string.Join(" ", Bot.used.Take(spec.hunt.Count).Select(x => x * 100 / Math.Max(1, Bot.used.Sum()) + "%"))); Console.WriteLine("고른 마리 수 비율: " + string.Join(" ", Bot.count.Select(x => x * 100 / Math.Max(1, Bot.count.Sum()) + "%"))); Array.Clear(Bot.used, 0, 20); Array.Clear(Bot.count, 0, 4);
+            Console.WriteLine("고른 사냥 스테이지 비율: " + string.Join(" ", Bot.used.Take(spec.hunt.Count).Select(x => x * 100 / Math.Max(1, Bot.used.Sum()) + "%"))); Array.Clear(Bot.used, 0, 20);
         }
         return failed == 0 ? 0 : 1;
     }
@@ -56,12 +56,18 @@ static class Program
         float hp = bp.maxHp; b.Buy(bp, Slot.Hat); Check(Math.Abs(bp.maxHp / hp - 1.3f) < .01f && Math.Abs(bp.hp - bp.maxHp) < 1, "2등급 모자");
         Check(b.Unlock(bp, 1) && bp.unlocked[1] && !b.Unlock(bp, 1), "스킬 해금"); Check(b.enemies.All(e => e.zoneOwner == bp), "정비 시간에는 본인 구역 몬스터만");
 
-        // 본인 구역: 사냥 스테이지, 마리 수, 고정된 자리, 회복 샘
-        var h = new Match(spec, "보통", new[] { 0 }, 1); var hp1 = h.players[0]; int full = spec.huntDefault; Check(h.enemies.Count == full, "처음 마리 수"); Check(h.enemies.All(x => x.maxHp == spec.hunt[0].hp && x.atk == spec.hunt[0].atk), "난이도 배수를 받지 않음");
+        // 방어력은 한 대의 피해에서 그대로 빠지고, 적어도 1은 들어간다
+        var df = new Match(spec, "보통", new[] { 0 }, 1); var dq = df.players[0]; float guard = df.Defense(dq);
+        Check(Math.Abs(df.Taken(dq, guard + 5) - 5) < .01f && df.Taken(dq, guard) == 1 && df.Taken(dq, guard - 1) == 1 && df.Taken(dq, .4f) == .4f, "방어력만큼 그대로 뺌");
+        for (int i = 0; i < 1500 && dq.taken == 0; i++) { if (i % 30 == 0) df.Attack(dq, df.Nearest(dq.pos, 40)); df.Tick(); } Check(Math.Abs(dq.taken - (spec.hunt[0].atk - guard)) < .01f, "사냥 몬스터 한 대의 피해가 공격력 - 방어력");
+        foreach (var x in spec.chars) Check(spec.hunt[0].atk - x.armor > 1, "첫 몬스터가 " + x.name + "에게도 아픔");
+
+        // 본인 구역: 사냥 스테이지, 한 마리, 고정된 자리, 회복 샘
+        var h = new Match(spec, "보통", new[] { 0 }, 1); var hp1 = h.players[0]; const int full = 1; Check(h.enemies.Count == full, "늘 한 마리"); Check(h.enemies.All(x => x.maxHp == spec.hunt[0].hp && x.atk == spec.hunt[0].atk), "난이도 배수를 받지 않음");
         var spots = h.enemies.Select(x => x.home).ToList(); hp1.nextAttack = 1e9f; foreach (var x in h.enemies.ToArray()) { x.hp = .01f; h.Hit(hp1, x, 1); } Check(Math.Abs(hp1.silverEarned - full * spec.hunt[0].silver) < .01f, "사냥 실버");
-        Run(h, .1f); Check(h.enemies.Count == 0, "잡으면 사라짐"); Run(h, spec.huntRespawn); Check(h.enemies.Count == full && h.enemies.All(x => spots.Any(o => V2.Dist(o, x.home) < .01f)), "같은 자리에 다시 나옴");
+        int dead = h.enemies.Count(x => x.hp > 0); Check(dead == 0, "잡힘"); Run(h, .1f); Check(h.enemies.All(x => x.hp == x.maxHp) && h.enemies.Count == full && h.enemies.All(x => spots.Any(o => V2.Dist(o, x.home) < .01f)), "같은 자리에 다시 나옴");
         float before = hp1.silverEarned; h.ChooseHunt(hp1, 3); h.Tick(); Check(h.enemies.Count == 0 && hp1.silverEarned == before, "바꾸면 보상 없이 사라짐"); Run(h, 1.2f); Check(h.enemies.Count == full && h.enemies.All(x => x.name == spec.hunt[2].name), "고른 사냥 스테이지가 나옴"); h.ChooseHunt(hp1, 99); Check(hp1.huntStage == 3, "없는 스테이지는 못 고름");
-        for (int n = 1; n <= 4; n++) { h.ChooseHuntCount(hp1, n); Run(h, 1.2f); Check(h.enemies.Count == n, n + "마리 소환"); } h.ChooseHuntCount(hp1, 1); h.Tick(); Check(h.enemies.Count == 1, "줄이면 바로 사라짐"); h.ChooseHuntCount(hp1, 5); h.ChooseHuntCount(hp1, 0); Check(hp1.huntCount == 1, "1~4마리만");
+        Run(h, 20); Check(h.enemies.Count(x => x.zoneOwner == hp1) <= 1, "한 마리를 넘지 않음");
         hp1.hp = hp1.maxHp * .3f; h.Tick(); Check(hp1.hp > hp1.maxHp * .99f && hp1.springReady > h.now, "회복 샘"); hp1.hp = hp1.maxHp * .3f; h.Tick(); Check(hp1.hp < hp1.maxHp * .4f, "샘 대기시간"); Run(h, spec.springCooldown + .1f); Check(hp1.hp > hp1.maxHp * .95f, "대기시간 뒤 다시 회복");
         h.CheatSkipPhase(); h.Tick(); h.ChooseHunt(hp1, 1); Check(h.phase == Phase.Fight && hp1.huntStage == 1 && !hp1.away, "웨이브 때도 본인 구역에서 사냥");
 
@@ -79,7 +85,7 @@ static class Program
         s4.events.Clear(); s4.Move(pb, s4.PortalPos(pb)); Run(s4, 6); Check(!pb.away && s4.events.Any(x => x.unit == pb && x.text == "알 수 없는 힘에 의해 포탈 사용이 불가능합니다"), "보스 스테이지에는 포탈 잠김");
         pa.dead = true; pa.respawnAt = 1e9f; s4.CheatSkipPhase(); s4.Tick(); Check(s4.phase == Phase.Reward, "보스 처치"); Run(s4, Rules.RewardSeconds + .1f); Check(s4.players.All(x => !x.away && !x.dead) && V2.Dist(pa.pos, s4.SpringPos(pa)) < .1f, "보스 뒤 회복 샘으로 복귀"); Run(s4, Rules.ReturnSeconds + .1f); Check(s4.phase == Phase.Victory, "마지막 보스 뒤 승리");
         var rd = new Match(spec, "보통", new[] { 0 }, 1); rd.Ready(rd.players[0]); rd.Tick(); Check(rd.InPrep && rd.TimeLeft <= 5, "바로 시작은 5초 뒤");
-        var ds = Arena(spec, 1); var dp = ds.players[0]; ds.UseSkill(dp, 1, dp.pos + new V2(0, -5)); ds.CheatWarp(dp); Run(ds, 1); Check(V2.Dist(dp.pos, dp.Home) < Rules.ZoneRadius, "돌진 중 순간이동해도 되돌아가지 않음");
+        var ds = Arena(spec, 1); var dp = ds.players[0]; ds.UseSkill(dp, 1, dp.pos + new V2(0, 5)); ds.CheatWarp(dp); Run(ds, 1); Check(V2.Dist(dp.pos, dp.Home) < Rules.ZoneRadius, "돌진 중 순간이동해도 되돌아가지 않음");
 
         // 스킬 30개가 모두 써지고, 피해 스킬은 피해를 준다
         for (int c = 0; c < 6; c++) for (int k = 0; k < 5; k++)
@@ -93,18 +99,24 @@ static class Program
         }
 
         // 군중제어, 방벽, 가두기
-        var w = Arena(spec, 3); w.enemies.Clear(); var wp = w.players[0]; w.UseSkill(wp, 1, wp.pos + new V2(0, -5)); Run(w, .8f); wp.holdUntil = 1e9f; Check(w.walls.Count == 1, "방벽이 섬");
-        var we = Dummy(w, wp.pos + new V2(0, -5)); wp.nextAttack = 1e9f; Run(w, 2); Check(V2.Dist(we.pos, wp.pos) > 2.4f, "방벽이 적을 막음"); Run(w, 3); Check(V2.Dist(we.pos, wp.pos) < 2.4f, "방벽이 사라지면 지나감");
-        var g = Arena(spec, 4); g.enemies.Clear(); var gp = g.players[0]; var ge = Dummy(g, gp.pos + new V2(0, -6)); ge.mob = Still(ge.mob); gp.nextAttack = 1e9f; g.UseSkill(gp, 1, ge.pos); Run(g, 1); Check(V2.Dist(ge.pos, gp.pos) < 2.5f, "사슬이 끌어옴");
-        var q = Arena(spec, 3); q.enemies.Clear(); var qp = q.players[0]; var qe = Dummy(q, qp.pos + new V2(0, -1.5f)); q.UseSkill(qp, 0, qe.pos); Run(q, .4f); Check(qe.Get(Buff.Stun, q.now) > 0, "방패치기 기절");
+        var w = Arena(spec, 3); w.enemies.Clear(); var wp = w.players[0]; w.UseSkill(wp, 1, wp.pos + new V2(0, 5)); Run(w, .8f); wp.holdUntil = 1e9f; Check(w.walls.Count == 1, "방벽이 섬");
+        var we = Dummy(w, wp.pos + new V2(0, 5)); wp.nextAttack = 1e9f; Run(w, 2); Check(V2.Dist(we.pos, wp.pos) > 2.4f, "방벽이 적을 막음"); Run(w, 3); Check(V2.Dist(we.pos, wp.pos) < 2.4f, "방벽이 사라지면 지나감");
+        var g = Arena(spec, 4); g.enemies.Clear(); var gp = g.players[0]; var ge = Dummy(g, gp.pos + new V2(0, 6)); ge.mob = Still(ge.mob); gp.nextAttack = 1e9f; g.UseSkill(gp, 1, ge.pos); Run(g, 1); Check(V2.Dist(ge.pos, gp.pos) < 2.5f, "사슬이 끌어옴");
+        var q = Arena(spec, 3); q.enemies.Clear(); var qp = q.players[0]; var qe = Dummy(q, qp.pos + new V2(0, 1.5f)); q.UseSkill(qp, 0, qe.pos); Run(q, .4f); Check(qe.Get(Buff.Stun, q.now) > 0, "방패치기 기절");
 
         // 여럿: 부활과 회복, 동료 강화
         var t = Arena(spec, 5, 3); t.enemies.Clear(); var t1 = t.players[1]; t1.dead = true; t1.hp = 0; t1.respawnAt = 1e9f; t.UseSkill(t.players[0], 4, t1.pos); Run(t, 1); Check(!t1.dead && t1.hp > 0, "영웅의 노래 부활");
-        Check(new Match(spec, "보통", new[] { 0, 1, 2, 3, 4, 5 }, 1).Gates == 4, "6인은 네 방향");
+        Check(new Match(spec, "보통", new[] { 0, 1, 2, 3, 4, 5 }, 1).Gates == 3, "적 나오는 곳 세 군데");
+
+        // 맵 1안: 땅 밖으로 못 나가고, 모든 자리가 땅 안에 있다
+        var mp = new Match(spec, "보통", new[] { 0, 1, 2, 3, 4, 5 }, 1); var m1 = mp.players[1]; bool In(V2 v, V2 c0, float r0) => Math.Abs(v.x - c0.x) <= r0 && Math.Abs(v.y - c0.y) <= r0;
+        foreach (var v in new[] { mp.SpringPos(m1), mp.PortalPos(m1), mp.CampPos(m1) }) Check(In(v, m1.Home, Rules.ZoneRadius), "본인 구역 안의 자리");
+        foreach (var v in Rules.Gates.Concat(new[] { Rules.Temple, Rules.Return, Rules.Boss }).Concat(mp.players.Select(mp.ArrivePos))) Check(In(v, default, Rules.ArenaRadius), "공용 전투구역 안의 자리");
+        m1.nextAttack = 1e9f; foreach (var x in mp.enemies) if (x.zoneOwner == m1) x.dead = true; mp.Move(m1, m1.Home + new V2(-99, 99)); Run(mp, 10); Check(V2.Dist(m1.pos, m1.Home + new V2(-14.5f, 14.5f)) < .1f, "네모난 땅의 모서리에서 멈춤 " + (m1.pos - m1.Home).x + "," + (m1.pos - m1.Home).y);
 
         // 시간 초과와 패배
         var o = new Match(spec, "보통", new[] { 0 }, 1); o.CheatSkipPhase(); o.Tick(); o.players[0].dead = true; o.players[0].respawnAt = 1e9f; Run(o, 61); Check(o.core.hp < o.core.maxHp && o.phase != Phase.Fight, "시간 초과 피해"); 
-        var z = new Match(spec, "보통", new[] { 0 }, 1); z.CheatSkipPhase(); z.Tick(); z.core.hp = .001f; Dummy(z, new V2(0, 3)); z.players[0].dead = true; z.players[0].respawnAt = 1e9f; Run(z, 5); Check(z.phase == Phase.Defeat, "거점이 무너지면 패배");
+        var z = new Match(spec, "보통", new[] { 0 }, 1); z.CheatSkipPhase(); z.Tick(); z.core.hp = .001f; Dummy(z, z.core.pos + new V2(0, 3)); z.players[0].dead = true; z.players[0].respawnAt = 1e9f; Run(z, 5); Check(z.phase == Phase.Defeat, "거점이 무너지면 패배");
     }
 
     static Enemy Dummy(Match m, V2 at) { var s = m.spec.enemies["진흙 졸개"]; var e = new Enemy { id = 9999, mob = s, name = s.name, pos = at, prev = at, hp = 1e7f, maxHp = 1e7f, atk = 2 }; m.enemies.Add(e); return e; }
@@ -134,7 +146,7 @@ class Bot
             var o = p.pos - t.pos; float l = o.Len; V2 to = t.half < 180 ? p.pos + (V2.Dot(o, t.dir.Right) >= 0 ? t.dir.Right : t.dir.Right * -1) * 6 : t.inner > 0 && l < 6 ? t.pos + o.Norm * (t.inner - 1) : t.pos + o.Norm * (t.radius + 1.5f);
             m.Move(p, to); return;
         }
-        var e = home ? m.Nearest(p.pos, 40) : Pick(); if (e == null) { if (!home && V2.Dist(p.pos, m.core.pos) > 8) m.Move(p, new V2(0, -5)); return; }
+        var e = home ? m.Nearest(p.pos, 40) : Pick(); if (e == null) { if (!home && V2.Dist(p.pos, m.core.pos) > 8) m.Move(p, m.ArrivePos(p)); return; }
         float d = V2.Dist(e.pos, p.pos) - e.radius; int near = m.enemies.Count(x => !x.dead && V2.Dist(x.pos, e.pos) < 3.5f), around = m.enemies.Count(x => !x.dead && V2.Dist(x.pos, p.pos) < 4.5f);
         for (int k = 4; k >= 0; k--)
         {
@@ -152,19 +164,19 @@ class Bot
 
     Enemy Pick() { Enemy best = null; float v = 1e9f; foreach (var e in m.enemies) { if (e.dead || e.zoneOwner != null) continue; float d = V2.Dist(e.pos, p.pos) + V2.Dist(e.pos, m.core.pos) * .4f + (e.boss != null ? 3 : 0); if (d < v) { v = d; best = e; } } return best; }
 
-    /// <summary>한 무리를 잡는 동안 체력의 절반을 잃지 않는 곳 가운데, 시간당 실버가 가장 많은 사냥 스테이지를 고른다.</summary>
+    /// <summary>한 마리를 잡는 동안 체력의 절반을 잃지 않는 곳 가운데, 시간당 실버가 가장 많은 사냥 스테이지를 고른다.</summary>
     void PickHunt()
     {
-        if (m.now < nextHunt) return; nextHunt = m.now + 8; int best = 1, bestN = 1; float v = 0;
-        for (int i = 1; i <= m.spec.hunt.Count; i++) for (int n = 1; n <= m.spec.huntMax; n++) { if (HuntFix > 0 && i != HuntFix || CountFix > 0 && n != CountFix) continue; var (gain, loss) = Guess(m, p, m.spec.hunt[i - 1], n); if (gain > v && loss < HuntRisk || v == 0) { v = gain; best = i; bestN = n; } }
-        m.ChooseHunt(p, best); m.ChooseHuntCount(p, bestN); used[best - 1]++; count[bestN - 1]++;
+        if (m.now < nextHunt) return; nextHunt = m.now + 8; int best = 1; float v = 0;
+        for (int i = 1; i <= m.spec.hunt.Count; i++) { if (HuntFix > 0 && i != HuntFix) continue; var (gain, loss) = Guess(m, p, m.spec.hunt[i - 1]); if (gain > v && loss < HuntRisk || v == 0) { v = gain; best = i; } }
+        m.ChooseHunt(p, best); used[best - 1]++;
     }
-    public static float HuntRisk = .5f; public static int HuntFix = 0, CountFix = 0; public static readonly int[] used = new int[20], count = new int[4]; float nextHunt;
-    static (float gain, float loss) Guess(Match m, Player p, Spec.Mob h, int n)
+    public static float HuntRisk = .5f; public static int HuntFix = 0; public static readonly int[] used = new int[20]; float nextHunt;
+    static (float gain, float loss) Guess(Match m, Player p, Spec.Mob h)
     {
-        float skills = 0; for (int k = 0; k < 4; k++) if (p.unlocked[k]) { var row = m.spec.raw["character"][p.ch.name]["skills"][CharDef.Keys[k].ToString()]; skills += row[0].F / 100 / row[1].F * Math.Min(n, row[2].F); }
-        float dps = m.AttackPower(p) * m.spec.HuntMult(p.ch.cls, p.tier[0]) * p.ch.selfAmp * (p.ch.basicPerSec * m.AttackSpeed(p) + skills) * m.spec.defBase / (m.spec.defBase + h.def), kill = n * h.hp / dps + n * .3f, cycle = Math.Max(kill, m.spec.huntRespawn + kill / n);
-        float hurt = h.atk / h.interval * n * .6f * kill * m.spec.defBase / (m.spec.defBase + m.Defense(p)); return (n * h.silver / cycle, hurt / p.maxHp);
+        float skills = 0; for (int k = 0; k < 4; k++) if (p.unlocked[k]) { var row = m.spec.raw["character"][p.ch.name]["skills"][CharDef.Keys[k].ToString()]; skills += row[0].F / 100 / row[1].F * Math.Min(1, row[2].F); }
+        float dps = m.AttackPower(p) * m.spec.HuntMult(p.ch.cls, p.tier[0]) * p.ch.selfAmp * (p.ch.basicPerSec * m.AttackSpeed(p) + skills) * m.spec.defBase / (m.spec.defBase + h.def), kill = h.hp / dps + .3f, cycle = kill + m.spec.huntRespawn;
+        float hurt = m.Taken(p, h.atk) / h.interval * .9f * kill; return (h.silver / cycle, hurt / p.maxHp);
     }
 
     void Shop()
