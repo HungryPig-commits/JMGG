@@ -9,7 +9,7 @@ namespace JMGG.Core
 
         void TickPlayer(Player p)
         {
-            if (p.dead) { if (now >= p.respawnAt) { V2 at = p.away ? core.pos + new V2(0, -5) : p.Home; p.pos = p.prev = at; Revive(p, 1); } return; }
+            if (p.dead) { if (now >= p.respawnAt) { V2 at = p.away ? ArrivePos(p) : SpringPos(p); p.pos = p.prev = at; Revive(p, 1); } return; }
             p.hp = Math.Min(p.maxHp, p.hp + p.maxHp * Regen(p) * Step);
             for (int i = 0; i < 5; i++) p.cd[i] = Math.Max(0, p.cd[i] - Step);
             if (now < p.dashEnd) { p.pos = Clamp(V2.Lerp(p.dashFrom, p.dashTo, Math.Max(0, Math.Min(1, (now - p.dashStart) / (p.dashEnd - p.dashStart)))), p.radius); return; }

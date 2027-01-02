@@ -79,7 +79,7 @@ static class Program
         s4.events.Clear(); s4.Move(pb, s4.PortalPos(pb)); Run(s4, 6); Check(!pb.away && s4.events.Any(x => x.unit == pb && x.text == "알 수 없는 힘에 의해 포탈 사용이 불가능합니다"), "보스 스테이지에는 포탈 잠김");
         pa.dead = true; pa.respawnAt = 1e9f; s4.CheatSkipPhase(); s4.Tick(); Check(s4.phase == Phase.Reward, "보스 처치"); Run(s4, Rules.RewardSeconds + .1f); Check(s4.players.All(x => !x.away && !x.dead) && V2.Dist(pa.pos, s4.SpringPos(pa)) < .1f, "보스 뒤 회복 샘으로 복귀"); Run(s4, Rules.ReturnSeconds + .1f); Check(s4.phase == Phase.Victory, "마지막 보스 뒤 승리");
         var rd = new Match(spec, "보통", new[] { 0 }, 1); rd.Ready(rd.players[0]); rd.Tick(); Check(rd.InPrep && rd.TimeLeft <= 5, "바로 시작은 5초 뒤");
-        var ds = Arena(spec, 1); var dp = ds.players[0]; ds.UseSkill(dp, 1, dp.pos + new V2(0, -5)); ds.CheatWarp(dp); Run(ds, 1); Check(V2.Dist(dp.pos, dp.Home) < Rules.ZoneRadius, "돌진 중 순간이동해도 되돌아가지 않음");
+        var ds = Arena(spec, 1); var dp = ds.players[0]; ds.UseSkill(dp, 1, dp.pos + new V2(0, 5)); ds.CheatWarp(dp); Run(ds, 1); Check(V2.Dist(dp.pos, dp.Home) < Rules.ZoneRadius, "돌진 중 순간이동해도 되돌아가지 않음");
 
         // 스킬 30개가 모두 써지고, 피해 스킬은 피해를 준다
         for (int c = 0; c < 6; c++) for (int k = 0; k < 5; k++)
@@ -93,18 +93,24 @@ static class Program
         }
 
         // 군중제어, 방벽, 가두기
-        var w = Arena(spec, 3); w.enemies.Clear(); var wp = w.players[0]; w.UseSkill(wp, 1, wp.pos + new V2(0, -5)); Run(w, .8f); wp.holdUntil = 1e9f; Check(w.walls.Count == 1, "방벽이 섬");
-        var we = Dummy(w, wp.pos + new V2(0, -5)); wp.nextAttack = 1e9f; Run(w, 2); Check(V2.Dist(we.pos, wp.pos) > 2.4f, "방벽이 적을 막음"); Run(w, 3); Check(V2.Dist(we.pos, wp.pos) < 2.4f, "방벽이 사라지면 지나감");
-        var g = Arena(spec, 4); g.enemies.Clear(); var gp = g.players[0]; var ge = Dummy(g, gp.pos + new V2(0, -6)); ge.mob = Still(ge.mob); gp.nextAttack = 1e9f; g.UseSkill(gp, 1, ge.pos); Run(g, 1); Check(V2.Dist(ge.pos, gp.pos) < 2.5f, "사슬이 끌어옴");
-        var q = Arena(spec, 3); q.enemies.Clear(); var qp = q.players[0]; var qe = Dummy(q, qp.pos + new V2(0, -1.5f)); q.UseSkill(qp, 0, qe.pos); Run(q, .4f); Check(qe.Get(Buff.Stun, q.now) > 0, "방패치기 기절");
+        var w = Arena(spec, 3); w.enemies.Clear(); var wp = w.players[0]; w.UseSkill(wp, 1, wp.pos + new V2(0, 5)); Run(w, .8f); wp.holdUntil = 1e9f; Check(w.walls.Count == 1, "방벽이 섬");
+        var we = Dummy(w, wp.pos + new V2(0, 5)); wp.nextAttack = 1e9f; Run(w, 2); Check(V2.Dist(we.pos, wp.pos) > 2.4f, "방벽이 적을 막음"); Run(w, 3); Check(V2.Dist(we.pos, wp.pos) < 2.4f, "방벽이 사라지면 지나감");
+        var g = Arena(spec, 4); g.enemies.Clear(); var gp = g.players[0]; var ge = Dummy(g, gp.pos + new V2(0, 6)); ge.mob = Still(ge.mob); gp.nextAttack = 1e9f; g.UseSkill(gp, 1, ge.pos); Run(g, 1); Check(V2.Dist(ge.pos, gp.pos) < 2.5f, "사슬이 끌어옴");
+        var q = Arena(spec, 3); q.enemies.Clear(); var qp = q.players[0]; var qe = Dummy(q, qp.pos + new V2(0, 1.5f)); q.UseSkill(qp, 0, qe.pos); Run(q, .4f); Check(qe.Get(Buff.Stun, q.now) > 0, "방패치기 기절");
 
         // 여럿: 부활과 회복, 동료 강화
         var t = Arena(spec, 5, 3); t.enemies.Clear(); var t1 = t.players[1]; t1.dead = true; t1.hp = 0; t1.respawnAt = 1e9f; t.UseSkill(t.players[0], 4, t1.pos); Run(t, 1); Check(!t1.dead && t1.hp > 0, "영웅의 노래 부활");
-        Check(new Match(spec, "보통", new[] { 0, 1, 2, 3, 4, 5 }, 1).Gates == 4, "6인은 네 방향");
+        Check(new Match(spec, "보통", new[] { 0, 1, 2, 3, 4, 5 }, 1).Gates == 3, "적 나오는 곳 세 군데");
+
+        // 맵 1안: 땅 밖으로 못 나가고, 모든 자리가 땅 안에 있다
+        var mp = new Match(spec, "보통", new[] { 0, 1, 2, 3, 4, 5 }, 1); var m1 = mp.players[1]; bool In(V2 v, V2 c0, float r0) => Math.Abs(v.x - c0.x) <= r0 && Math.Abs(v.y - c0.y) <= r0;
+        foreach (var v in new[] { mp.SpringPos(m1), mp.PortalPos(m1), mp.CampPos(m1) }) Check(In(v, m1.Home, Rules.ZoneRadius), "본인 구역 안의 자리");
+        foreach (var v in Rules.Gates.Concat(new[] { Rules.Temple, Rules.Return, Rules.Boss }).Concat(mp.players.Select(mp.ArrivePos))) Check(In(v, default, Rules.ArenaRadius), "공용 전투구역 안의 자리");
+        m1.nextAttack = 1e9f; foreach (var x in mp.enemies) if (x.zoneOwner == m1) x.dead = true; mp.Move(m1, m1.Home + new V2(-99, 99)); Run(mp, 10); Check(V2.Dist(m1.pos, m1.Home + new V2(-14.5f, 14.5f)) < .1f, "네모난 땅의 모서리에서 멈춤 " + (m1.pos - m1.Home).x + "," + (m1.pos - m1.Home).y);
 
         // 시간 초과와 패배
         var o = new Match(spec, "보통", new[] { 0 }, 1); o.CheatSkipPhase(); o.Tick(); o.players[0].dead = true; o.players[0].respawnAt = 1e9f; Run(o, 61); Check(o.core.hp < o.core.maxHp && o.phase != Phase.Fight, "시간 초과 피해"); 
-        var z = new Match(spec, "보통", new[] { 0 }, 1); z.CheatSkipPhase(); z.Tick(); z.core.hp = .001f; Dummy(z, new V2(0, 3)); z.players[0].dead = true; z.players[0].respawnAt = 1e9f; Run(z, 5); Check(z.phase == Phase.Defeat, "거점이 무너지면 패배");
+        var z = new Match(spec, "보통", new[] { 0 }, 1); z.CheatSkipPhase(); z.Tick(); z.core.hp = .001f; Dummy(z, z.core.pos + new V2(0, 3)); z.players[0].dead = true; z.players[0].respawnAt = 1e9f; Run(z, 5); Check(z.phase == Phase.Defeat, "거점이 무너지면 패배");
     }
 
     static Enemy Dummy(Match m, V2 at) { var s = m.spec.enemies["진흙 졸개"]; var e = new Enemy { id = 9999, mob = s, name = s.name, pos = at, prev = at, hp = 1e7f, maxHp = 1e7f, atk = 2 }; m.enemies.Add(e); return e; }
@@ -134,7 +140,7 @@ class Bot
             var o = p.pos - t.pos; float l = o.Len; V2 to = t.half < 180 ? p.pos + (V2.Dot(o, t.dir.Right) >= 0 ? t.dir.Right : t.dir.Right * -1) * 6 : t.inner > 0 && l < 6 ? t.pos + o.Norm * (t.inner - 1) : t.pos + o.Norm * (t.radius + 1.5f);
             m.Move(p, to); return;
         }
-        var e = home ? m.Nearest(p.pos, 40) : Pick(); if (e == null) { if (!home && V2.Dist(p.pos, m.core.pos) > 8) m.Move(p, new V2(0, -5)); return; }
+        var e = home ? m.Nearest(p.pos, 40) : Pick(); if (e == null) { if (!home && V2.Dist(p.pos, m.core.pos) > 8) m.Move(p, m.ArrivePos(p)); return; }
         float d = V2.Dist(e.pos, p.pos) - e.radius; int near = m.enemies.Count(x => !x.dead && V2.Dist(x.pos, e.pos) < 3.5f), around = m.enemies.Count(x => !x.dead && V2.Dist(x.pos, p.pos) < 4.5f);
         for (int k = 4; k >= 0; k--)
         {

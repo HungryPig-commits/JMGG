@@ -16,12 +16,17 @@ namespace JMGG.Core
         // 스테이지마다 전투 레벨이 1쯤 오르게 맞춤
         public const float XpPerLevel = 88, WaveXp = 28;
 
-        // 자리
-        public const float ArenaRadius = 42, SpawnDistance = 38, BossDistance = 26, ZoneRadius = 17, ZoneSpacing = 60, ZoneY = -120;
-        public const float CampDistance = 10, RewardSeconds = 4, ReturnSeconds = 3;
+        // 자리. 맵 배치판 1안 (2027-01-02). 땅은 둘 다 네모이고 Radius는 가운데에서 변까지의 거리다
+        public const float ArenaRadius = 30, ZoneRadius = 15, ZoneSpacing = 60, ZoneY = -120;
+        // 공용 전투구역. 구역 가운데가 (0, 0)
+        public static readonly V2 Temple = new V2(0, -15.5f), Return = new V2(0, -26), Arrive = new V2(0, -10.5f), Boss = new V2(0, 25);
+        public static readonly V2[] Gates = { new V2(-23.5f, 9), new V2(0, 18.5f), new V2(23.5f, 9) };
+        // 본인 구역. 구역 가운데에서 잰 자리
+        public static readonly V2 Spring = new V2(0, -11.5f), Portal = new V2(12, 0), Camp = new V2(0, 11);
+        public const float RewardSeconds = 4, ReturnSeconds = 3;
 
         // 포탈과 소집
-        public const float PortalDistance = 11, PortalRadius = 1.3f, GatherSeconds = 5, GatherWarning = 15;
+        public const float PortalRadius = 1.5f, ReturnRadius = 2, GatherSeconds = 5, GatherWarning = 15;
         public const float HuntSwitch = 1; // 사냥 스테이지를 바꾼 뒤 새 몬스터가 나올 때까지
     }
 }

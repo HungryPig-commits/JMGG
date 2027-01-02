@@ -48,12 +48,12 @@ namespace JMGG.Core
         {
             this.spec = spec; this.difficulty = difficulty; rng = new Random(seed);
             diffHp = spec.DifficultyMult(difficulty, "hp"); diffAtk = spec.DifficultyMult(difficulty, "atk");
-            core.id = nextId++;
+            core.id = nextId++; core.pos = core.prev = Rules.Temple;
             foreach (int c in characters)
             {
                 var ch = spec.chars[c]; int i = players.Count;
                 var p = new Player { id = nextId++, index = i, ch = ch, Home = new V2(i * Rules.ZoneSpacing, Rules.ZoneY), glovesHaste = ch.glovesHaste, trinket = ch.trinket, huntCount = spec.huntDefault };
-                players.Add(p); Refresh(p); p.hp = p.maxHp; p.pos = p.prev = p.Home; for (int k = 0; k < p.huntCount; k++) SpawnHunt(p, k);
+                players.Add(p); Refresh(p); p.hp = p.maxHp; p.pos = p.prev = SpringPos(p); for (int k = 0; k < p.huntCount; k++) SpawnHunt(p, k);
             }
             SetStage(1); core.hp = core.maxHp; BeginPrep();
         }
@@ -118,7 +118,7 @@ namespace JMGG.Core
             ClearWave(); float limit = spec.LimitSeconds(stage), count = spec.EnemyCount(players.Count); SetPhase(Phase.Fight, limit);
             if (isBoss)
             {
-                var b = spec.GetBoss(stage); boss = MakeEnemy(b, new V2(0, Rules.BossDistance)); boss.boss = b; boss.radius = 1.8f;
+                var b = spec.GetBoss(stage); boss = MakeEnemy(b, Rules.Boss); boss.boss = b; boss.radius = 1.8f;
                 boss.maxHp = boss.hp *= spec.BossHp(players.Count);
                 boss.patternAt = new float[b.patterns.Count]; for (int i = 0; i < boss.patternAt.Length; i++) boss.patternAt[i] = now + 3 + b.patterns[i].period * .6f;
                 Say(b.name + " 등장"); return;
@@ -128,7 +128,7 @@ namespace JMGG.Core
             for (int k = 0; k < wave.Length; k++)
             {
                 int n = (int)Math.Round(wave[k] * count);
-                for (int i = 0; i < n; i++) { int g = i * 8 / n; plan.Add(new SpawnPlan { at = now + 1 + limit * .4f * g / 8 + i * .12f % 1, mob = spec.enemyOrder[k], side = g }); }
+                for (int i = 0; i < n; i++) { int groups = Gates * 3, g = i * groups / n; plan.Add(new SpawnPlan { at = now + 1 + limit * .4f * g / groups + i * .12f % 1, mob = spec.enemyOrder[k], side = g }); }
             }
             plan.Sort((a, b) => a.at.CompareTo(b.at));
             Say("스테이지 " + stage + " 시작. 적이 신전으로 몰려옵니다");
@@ -136,9 +136,11 @@ namespace JMGG.Core
 
         // ---------- 포탈과 소집 ----------
         /// <summary>본인 구역에서 신전으로 가는 포탈.</summary>
-        public V2 PortalPos(Player p) => p.Home + new V2(-Rules.PortalDistance, 0);
-        /// <summary>신전 옆에서 본인 구역으로 돌아가는 포탈.</summary>
-        public V2 ReturnPos => core.pos + V2.FromAngle(225) * Rules.PortalDistance;
+        public V2 PortalPos(Player p) => p.Home + Rules.Portal;
+        /// <summary>신전 뒤에서 본인 구역으로 돌아가는 포탈.</summary>
+        public V2 ReturnPos => Rules.Return;
+        /// <summary>신전 구역에 도착하는 자리. 신전 앞에 나란히 선다.</summary>
+        public V2 ArrivePos(Player p) => Rules.Arrive + new V2((p.index - (players.Count - 1) / 2f) * 1.5f, 0);
         /// <summary>보스 스테이지에는 포탈이 잠긴다. 돌아가는 포탈은 소집한 때부터 잠긴다.</summary>
         public bool PortalOpen => !(spec.IsBoss(stage) && phase != Phase.Prep);
         public bool ReturnOpen => PortalOpen && !Gathered;
@@ -148,14 +150,14 @@ namespace JMGG.Core
         void Warp(Player p, V2 at, bool away)
         {
             p.pos = p.prev = at; p.away = away; p.warps++; p.hasMove = false; p.focus = p.marked = null; p.channel = 0; p.dashEnd = 0; p.portalReady = now + 1;
-            p.dir = (away ? core.pos - at : p.Home - at).Norm; Emit(new GameEvent { type = Ev.Warp, unit = p, pos = at });
+            p.dir = (away ? at - core.pos : p.Home - at).Norm; Emit(new GameEvent { type = Ev.Warp, unit = p, pos = at });
         }
 
         /// <summary>보스 스테이지 직전에 모두 신전으로 옮긴다. 이때 쓰러져 있는 사람은 옮기지 않는다.</summary>
         void Gather()
         {
-            Gathered = true; int n = players.Count;
-            for (int i = 0; i < n; i++) { var p = players[i]; if (p.dead) SayTo(p, "쓰러져 있어서 신전으로 소집되지 못했습니다"); else if (!p.away) Warp(p, core.pos + V2.FromAngle(180 + (i - (n - 1) / 2f) * 35) * 6, true); }
+            Gathered = true;
+            foreach (var p in players) { if (p.dead) SayTo(p, "쓰러져 있어서 신전으로 소집되지 못했습니다"); else if (!p.away) Warp(p, ArrivePos(p), true); }
         }
 
         /// <summary>보스를 잡은 뒤 본인 구역의 회복 샘으로 돌아온다. 쓰러져 있던 사람도 일어난다.</summary>
@@ -165,15 +167,15 @@ namespace JMGG.Core
         {
             foreach (var p in players)
             {
-                if (p.dead || now < p.portalReady || V2.Dist(p.pos, p.away ? ReturnPos : PortalPos(p)) > Rules.PortalRadius) continue;
+                if (p.dead || now < p.portalReady || V2.Dist(p.pos, p.away ? ReturnPos : PortalPos(p)) > (p.away ? Rules.ReturnRadius : Rules.PortalRadius)) continue;
                 if (p.away ? !ReturnOpen : !PortalOpen) { if (now >= p.portalNotice) { p.portalNotice = now + 3; SayTo(p, "알 수 없는 힘에 의해 포탈 사용이 불가능합니다"); } continue; }
-                if (p.away) Warp(p, PortalPos(p) + new V2(3.5f, 0), false); else Warp(p, core.pos + new V2((p.index - (players.Count - 1) / 2f) * 1.5f, -6), true);
+                if (p.away) Warp(p, PortalPos(p) - Rules.Portal.Norm * 3.5f, false); else Warp(p, ArrivePos(p), true);
             }
         }
 
-        /// <summary>적이 오는 방향. 싱글은 두 곳, 여럿이면 네 곳까지 늘어난다.</summary>
-        public int Gates => Math.Min(4, players.Count + 1);
-        public V2 GatePos(int i) => V2.FromAngle(Gates == 2 ? (i % 2 == 0 ? -45 : 45) : i % Gates * 360f / Gates) * Rules.SpawnDistance;
+        /// <summary>적이 나오는 곳의 수. 인원과 상관없이 같다.</summary>
+        public int Gates => Rules.Gates.Length;
+        public V2 GatePos(int i) => Rules.Gates[i % Gates];
 
         void TickFight()
         {
@@ -212,9 +214,9 @@ namespace JMGG.Core
         void End(bool win) { if (!win) Record(); SetPhase(win ? Phase.Victory : Phase.Defeat, 0); }
 
         // ---------- 본인 구역 ----------
-        /// <summary>몬스터가 나오는 고정된 자리. 구역의 위쪽 한 곳이다.</summary>
-        public V2 CampPos(Player p) => p.Home + new V2(0, Rules.CampDistance);
-        public V2 SpringPos(Player p) => p.Home;
+        /// <summary>몬스터가 나오는 고정된 자리. 한 곳이다.</summary>
+        public V2 CampPos(Player p) => p.Home + Rules.Camp;
+        public V2 SpringPos(Player p) => p.Home + Rules.Spring;
         public Spec.Mob HuntMob(Player p) => spec.hunt[p.huntStage - 1];
 
         /// <summary>사냥 스테이지를 고른다. 지금 있던 몬스터는 보상 없이 사라지고 잠시 뒤 새 몬스터가 나온다.</summary>
@@ -298,7 +300,7 @@ namespace JMGG.Core
         public void CheatSilver(Player p, float v) => GiveSilver(p, v);
         public void CheatSkipPhase() { if (phase == Phase.Prep) phaseEnd = now; else if (phase == Phase.Fight) { plan.Clear(); foreach (var e in enemies.ToArray()) if (e.zoneOwner == null) Kill(e, null); } }
         /// <summary>포탈 없이 신전과 본인 구역을 오간다.</summary>
-        public void CheatWarp(Player p) { if (!p.dead) Warp(p, p.away ? SpringPos(p) : core.pos + new V2(0, -6), !p.away); }
+        public void CheatWarp(Player p) { if (!p.dead) Warp(p, p.away ? SpringPos(p) : ArrivePos(p), !p.away); }
         public void CheatStage(int s) { if (phase != Phase.Prep) return; SetStage(Math.Max(1, Math.Min(Rules.LastStage, s))); BeginPrep(); }
 
         // ---------- 성장 ----------
@@ -349,13 +351,13 @@ namespace JMGG.Core
                 if (t.channel == 0 || t.owner.channel == t.channel && !t.owner.dead) t.run();
             }
         }
-        /// <summary>갈 수 있는 곳 밖으로 나가지 않게 한다. 신전 둘레와 본인 구역은 멀리 떨어져 있어서 가까운 쪽을 따른다.</summary>
+        /// <summary>갈 수 있는 곳 밖으로 나가지 않게 한다. 공용 전투구역과 본인 구역은 멀리 떨어져 있어서 가까운 쪽을 따른다.</summary>
         V2 Clamp(V2 p, float pad)
         {
-            V2 c = core.pos; float r = Rules.ArenaRadius; bool home = p.y < (Rules.ZoneY + Rules.ZoneRadius - Rules.ArenaRadius) / 2;
+            V2 c = default; float r = Rules.ArenaRadius; bool home = p.y < (Rules.ZoneY + Rules.ZoneRadius - Rules.ArenaRadius) / 2;
             if (home) { r = Rules.ZoneRadius; c = players[0].Home; foreach (var q in players) if (V2.Dist(q.Home, p) < V2.Dist(c, p)) c = q.Home; }
-            var d = p - c; if (d.Len > r - pad) p = c + d.Norm * (r - pad);
-            if (!home) { d = p - core.pos; if (d.Len < core.radius + pad) p = core.pos + d.Norm * (core.radius + pad); }
+            r -= pad; p = new V2(Math.Max(c.x - r, Math.Min(c.x + r, p.x)), Math.Max(c.y - r, Math.Min(c.y + r, p.y)));
+            if (!home) { var d = p - core.pos; if (d.Len < core.radius + pad) p = core.pos + d.Norm * (core.radius + pad); }
             return p;
         }
     }
