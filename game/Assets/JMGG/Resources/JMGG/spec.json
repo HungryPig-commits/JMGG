@@ -825,7 +825,7 @@
   "personal_zone": "사냥 몬스터는 고른 사냥 스테이지의 값을 그대로 쓴다. 웨이브 스테이지 배수와 난이도 배수는 받지 않는다"
  },
  "hunt": {
-  "respawn_sec": 3,
+  "respawn_sec": 0,
   "stages": [
    {
     "name": "풀숲 뿔토끼",

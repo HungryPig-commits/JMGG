@@ -59,7 +59,7 @@ static class Program
         // 본인 구역: 사냥 스테이지, 한 마리, 고정된 자리, 회복 샘
         var h = new Match(spec, "보통", new[] { 0 }, 1); var hp1 = h.players[0]; const int full = 1; Check(h.enemies.Count == full, "늘 한 마리"); Check(h.enemies.All(x => x.maxHp == spec.hunt[0].hp && x.atk == spec.hunt[0].atk), "난이도 배수를 받지 않음");
         var spots = h.enemies.Select(x => x.home).ToList(); hp1.nextAttack = 1e9f; foreach (var x in h.enemies.ToArray()) { x.hp = .01f; h.Hit(hp1, x, 1); } Check(Math.Abs(hp1.silverEarned - full * spec.hunt[0].silver) < .01f, "사냥 실버");
-        Run(h, .1f); Check(h.enemies.Count == 0, "잡으면 사라짐"); Run(h, spec.huntRespawn); Check(h.enemies.Count == full && h.enemies.All(x => spots.Any(o => V2.Dist(o, x.home) < .01f)), "같은 자리에 다시 나옴");
+        int dead = h.enemies.Count(x => x.hp > 0); Check(dead == 0, "잡힘"); Run(h, .1f); Check(h.enemies.All(x => x.hp == x.maxHp) && h.enemies.Count == full && h.enemies.All(x => spots.Any(o => V2.Dist(o, x.home) < .01f)), "같은 자리에 다시 나옴");
         float before = hp1.silverEarned; h.ChooseHunt(hp1, 3); h.Tick(); Check(h.enemies.Count == 0 && hp1.silverEarned == before, "바꾸면 보상 없이 사라짐"); Run(h, 1.2f); Check(h.enemies.Count == full && h.enemies.All(x => x.name == spec.hunt[2].name), "고른 사냥 스테이지가 나옴"); h.ChooseHunt(hp1, 99); Check(hp1.huntStage == 3, "없는 스테이지는 못 고름");
         Run(h, 20); Check(h.enemies.Count(x => x.zoneOwner == hp1) <= 1, "한 마리를 넘지 않음");
         hp1.hp = hp1.maxHp * .3f; h.Tick(); Check(hp1.hp > hp1.maxHp * .99f && hp1.springReady > h.now, "회복 샘"); hp1.hp = hp1.maxHp * .3f; h.Tick(); Check(hp1.hp < hp1.maxHp * .4f, "샘 대기시간"); Run(h, spec.springCooldown + .1f); Check(hp1.hp > hp1.maxHp * .95f, "대기시간 뒤 다시 회복");
