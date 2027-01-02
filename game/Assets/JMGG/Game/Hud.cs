@@ -16,7 +16,7 @@ namespace JMGG
         readonly Match match; readonly Player me; readonly Camera cam; readonly Canvas canvas, world; readonly RectTransform worldRect;
         readonly SkillSlot[] slots = new SkillSlot[5]; readonly List<ShopRow> rows = new List<ShopRow>(); readonly List<PopText> pops = new List<PopText>(); int popNext;
         readonly Dictionary<Unit, Bar> bars = new Dictionary<Unit, Bar>(); readonly List<Unit> gone = new List<Unit>();
-        Text title, timer, left, name, level, silver, stats, toast, tip, tipTitle, respawn; Bar core, boss, hp, xp; GameObject bossBox, shop, hunt, tipBox, cheat; readonly List<Button> hunts = new List<Button>(), counts = new List<Button>(); Text spring, portal, people; Button ready; float toastLeft, coreFlash; Image coreBox;
+        Text title, timer, left, name, level, silver, stats, toast, tip, tipTitle, respawn; Bar core, boss, hp, xp; GameObject bossBox, shop, hunt, tipBox, cheat; readonly List<Button> hunts = new List<Button>(); Text spring, portal, people; Button ready; float toastLeft, coreFlash; Image coreBox;
 
         /// <summary>상점을 열어 두었는지. 살 수 있는 본인 구역에서만 실제로 보인다.</summary>
         public bool ShopOpen = true;
@@ -99,7 +99,7 @@ namespace JMGG
         // ---------- 사냥 스테이지 ----------
         void BuildHunt()
         {
-            int n = match.spec.hunt.Count; var p = UiKit.Box(canvas.transform, "Hunt", V(0, 1), V(14, -52), V(384, 150 + n * 46)); UiKit.Image(p, UiKit.Panel, true, true); hunt = p.gameObject;
+            int n = match.spec.hunt.Count; var p = UiKit.Box(canvas.transform, "Hunt", V(0, 1), V(14, -52), V(384, 74 + n * 46)); UiKit.Image(p, UiKit.Panel, true, true); hunt = p.gameObject;
             UiKit.Label(p, "사냥 스테이지", V(0, 1), V(18, -12), V(200, 32), 22, UiKit.Text, TextAnchor.MiddleLeft, true); UiKit.Label(p, "숫자 키 1~" + n, V(1, 1), V(-18, -12), V(140, 32), 15, UiKit.Dim, TextAnchor.MiddleRight);
             UiKit.Label(p, "공격력", V(1, 1), V(-86, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight); UiKit.Label(p, "체력", V(1, 1), V(-148, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight); UiKit.Label(p, "실버", V(1, 1), V(-24, -42), V(60, 24), 14, UiKit.Dim, TextAnchor.MiddleRight);
             for (int i = 0; i < n; i++)
@@ -108,8 +108,6 @@ namespace JMGG
                 UiKit.Label(r, stage.ToString(), V(0, .5f), V(12, 0), V(24, 32), 18, UiKit.Gold, TextAnchor.MiddleLeft, true); UiKit.Label(r, m.name, V(0, .5f), V(40, 0), V(150, 32), 17, UiKit.Text, TextAnchor.MiddleLeft, true);
                 UiKit.Label(r, m.atk.ToString("0.0"), V(1, .5f), V(-74, 0), V(60, 32), 17, Art.Hex("ff9a8a"), TextAnchor.MiddleRight); UiKit.Label(r, m.hp.ToString("0"), V(1, .5f), V(-136, 0), V(60, 32), 17, UiKit.Text, TextAnchor.MiddleRight); UiKit.Label(r, m.silver.ToString("0.0"), V(1, .5f), V(-12, 0), V(56, 32), 17, UiKit.Gold, TextAnchor.MiddleRight);
             }
-            UiKit.Label(p, "몬스터 마리 수", V(0, 0), V(18, 48), V(200, 26), 16, UiKit.Dim, TextAnchor.MiddleLeft); float w = (360 - 6 * (match.spec.huntMax - 1)) / (float)match.spec.huntMax;
-            for (int i = 0; i < match.spec.huntMax; i++) { int c = i + 1; counts.Add(UiKit.Button(UiKit.Box(p, "Count" + c, V(0, 0), V(12 + i * (w + 6), 10), V(w, 36)), UiKit.PanelLight, c + "마리", 16, () => match.ChooseHuntCount(me, c))); }
         }
 
         // ---------- 시험 도구 ----------
@@ -144,7 +142,7 @@ namespace JMGG
                 var r = rows[i]; var slot = (Slot)i; int t = me.tier[i]; string no = match.WhyNotBuy(me, slot); r.now.text = t + "등급  " + Effect(slot, t) + (t < 6 ? "\n<color=#6adf8a>" + (t + 1) + "등급  " + Effect(slot, t + 1) + "</color>" : ""); r.price.text = t >= 6 ? "최고 등급" : t + 1 > match.unlockedTier ? "보스 뒤 열림" : "실버 " + match.GearPrice(slot, t + 1); r.buy.interactable = no == null;
                 for (int j = 0; j < r.kinds.Count; j++) { bool on = i == 4 ? me.glovesHaste == (j == 1) : me.trinket == j; r.kinds[j].targetGraphic.color = on ? UiKit.Accent : UiKit.Line; r.kinds[j].interactable = home || on; }
             }
-            if (hunt.activeSelf != home) hunt.SetActive(home); for (int i = 0; i < counts.Count; i++) counts[i].targetGraphic.color = me.huntCount == i + 1 ? UiKit.Accent : UiKit.PanelLight; for (int i = 0; i < hunts.Count; i++) hunts[i].targetGraphic.color = me.huntStage == i + 1 ? UiKit.Accent : UiKit.PanelLight;
+            if (hunt.activeSelf != home) hunt.SetActive(home); for (int i = 0; i < hunts.Count; i++) hunts[i].targetGraphic.color = me.huntStage == i + 1 ? UiKit.Accent : UiKit.PanelLight;
             float wait = me.springReady - match.now; PlaceSign(spring, home, match.SpringPos(me) + new V2(0, -2.5f), .4f, wait > 0 ? "회복 샘 " + Mathf.CeilToInt(wait) + "초" : "회복 샘", wait <= 0);
             bool gate = home ? match.PortalOpen : match.ReturnOpen; PlaceSign(portal, true, home ? match.PortalPos(me) : match.ReturnPos, 4, gate ? home ? "신전으로 가는 포탈" : "본인 구역으로 가는 포탈" : "포탈 잠김", gate);
             TickBars(alpha, view); TickPops(dt);

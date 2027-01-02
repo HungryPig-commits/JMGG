@@ -26,7 +26,6 @@ namespace JMGG.Core
         public readonly Dictionary<string, Mob> enemies = new Dictionary<string, Mob>();
         /// <summary>사냥 스테이지. 0번이 사냥 1스테이지다.</summary>
         public readonly List<Mob> hunt = new List<Mob>();
-        public readonly int huntMax, huntDefault; // 한 번에 나오는 마리 수
         public readonly List<string> enemyOrder = new List<string>();
         public readonly float atkPerLevel, hpPerLevel, baseAttack, baseRegen, respawn, baseCrit, critDamage, soloDealt, soloTaken, baseHp, bossHeal, timeoutHits, defBase, huntRespawn, springHeal, springCooldown, springRadius;
         public readonly int maxLevel;
@@ -56,7 +55,7 @@ namespace JMGG.Core
                 enemies[n] = new Mob { name = n, hp = e["hp"].F, atk = e["atk"].F, interval = e["itv"].F, def = e["def"].F, move = e["move"].F, range = e["range"].F, aim = t == "거점만" ? Aim.Base : t.Contains("없으면") ? Aim.PlayerThenBase : Aim.Player, radius = n == "돌등 짐승" ? .8f : .45f };
                 enemyOrder.Add(n);
             }
-            var ht = raw["hunt"]; huntMax = ht["max_count"].I; huntDefault = ht["default_count"].I; huntRespawn = ht["respawn_sec"].F;
+            var ht = raw["hunt"]; huntRespawn = ht["respawn_sec"].F;
             for (int i = 0; i < ht["stages"].Count; i++)
             {
                 var e = ht["stages"][i];

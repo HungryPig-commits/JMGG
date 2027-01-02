@@ -44,7 +44,7 @@ namespace JMGG.Core
         public float dealt, taken, healed; public int kills, deaths; public float silverEarned;
 
         public V2 Home; // 본인 구역의 가운데
-        public int huntStage = 1, huntCount; public float springReady; // 고른 사냥 스테이지와 마리 수, 회복 샘을 다시 쓸 수 있는 때
+        public int huntStage = 1; public float springReady; // 고른 사냥 스테이지, 회복 샘을 다시 쓸 수 있는 때
         public bool away; // 공용 전투구역에 있으면 참, 본인 구역이면 거짓
         public float portalReady, portalNotice; public int warps; // 포탈을 다시 쓸 수 있는 때, 잠김 안내를 다시 띄울 때, 순간이동한 횟수
     }
@@ -52,7 +52,7 @@ namespace JMGG.Core
     public class Enemy : Unit
     {
         public Spec.Mob mob; public Spec.Boss boss; public string name;
-        public Player zoneOwner; public int slot; // 본인 구역 몬스터일 때 몇 번째 자리인지
+        public Player zoneOwner; // 본인 구역 몬스터의 주인
         public float atk, nextAttack, strikeAt; public Unit target;
         public Player tauntedBy; public float tauntUntil;
         public bool angry; public V2 home;

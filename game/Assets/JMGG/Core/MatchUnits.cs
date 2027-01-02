@@ -204,7 +204,7 @@ namespace JMGG.Core
             if (e.dead) return; e.dead = true; e.hp = 0; if (by != null) by.kills++;
             if (e.mark != null) telegraphs.Remove(e.mark);
             Emit(new GameEvent { type = Ev.Death, unit = e, pos = e.pos });
-            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner, e.slot)); }
+            if (e.zoneOwner != null) { GiveSilver(e.zoneOwner, e.mob.silver); GiveXp(e.zoneOwner, e.mob.xp); huntQueue.Add((now + spec.huntRespawn, e.zoneOwner)); }
         }
 
         void HurtBy(Enemy e, Unit t, float dmg)

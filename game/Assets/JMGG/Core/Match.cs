@@ -32,7 +32,7 @@ namespace JMGG.Core
         class SpawnPlan { public float at; public string mob; public int side; }
         readonly List<Task> tasks = new List<Task>();
         readonly List<SpawnPlan> plan = new List<SpawnPlan>();
-        readonly List<(float at, Player owner, int slot)> huntQueue = new List<(float, Player, int)>();
+        readonly List<(float at, Player owner)> huntQueue = new List<(float, Player)>();
         int nextId = 1, channelId; bool warned, returned;
         float hpCurve, atkCurve, diffHp, diffAtk;
 
@@ -52,8 +52,8 @@ namespace JMGG.Core
             foreach (int c in characters)
             {
                 var ch = spec.chars[c]; int i = players.Count;
-                var p = new Player { id = nextId++, index = i, ch = ch, Home = new V2(i * Rules.ZoneSpacing, Rules.ZoneY), glovesHaste = ch.glovesHaste, trinket = ch.trinket, huntCount = spec.huntDefault };
-                players.Add(p); Refresh(p); p.hp = p.maxHp; p.pos = p.prev = SpringPos(p); for (int k = 0; k < p.huntCount; k++) SpawnHunt(p, k);
+                var p = new Player { id = nextId++, index = i, ch = ch, Home = new V2(i * Rules.ZoneSpacing, Rules.ZoneY), glovesHaste = ch.glovesHaste, trinket = ch.trinket };
+                players.Add(p); Refresh(p); p.hp = p.maxHp; p.pos = p.prev = SpringPos(p); SpawnHunt(p);
             }
             SetStage(1); core.hp = core.maxHp; BeginPrep();
         }
@@ -223,30 +223,22 @@ namespace JMGG.Core
         public void ChooseHunt(Player p, int huntStage)
         {
             if (p.away || huntStage == p.huntStage || huntStage < 1 || huntStage > spec.hunt.Count) return;
-            p.huntStage = huntStage; p.focus = null; p.marked = null; RemoveHunt(p, 0);
-            for (int i = 0; i < p.huntCount; i++) huntQueue.Add((now + Rules.HuntSwitch, p, i));
+            p.huntStage = huntStage; p.focus = null; p.marked = null; RemoveHunt(p); huntQueue.Add((now + Rules.HuntSwitch, p));
             SayTo(p, "사냥 " + huntStage + "스테이지: " + HuntMob(p).name);
         }
 
-        /// <summary>한 번에 나오는 마리 수를 고른다. 늘리면 모자란 만큼 더 나오고, 줄이면 남는 몬스터가 보상 없이 사라진다.</summary>
-        public void ChooseHuntCount(Player p, int count)
-        {
-            if (p.away || count == p.huntCount || count < 1 || count > spec.huntMax) return;
-            for (int i = p.huntCount; i < count; i++) huntQueue.Add((now + Rules.HuntSwitch, p, i));
-            p.huntCount = count; RemoveHunt(p, count); SayTo(p, "몬스터 " + count + "마리 소환");
-        }
+        void RemoveHunt(Player p) { foreach (var e in enemies) if (e.zoneOwner == p) e.dead = true; huntQueue.RemoveAll(q => q.owner == p); }
 
-        void RemoveHunt(Player p, int fromSlot) { foreach (var e in enemies) if (e.zoneOwner == p && e.slot >= fromSlot) e.dead = true; huntQueue.RemoveAll(q => q.owner == p && q.slot >= fromSlot); }
-
-        void SpawnHunt(Player p, int slot)
+        /// <summary>사냥 몬스터는 늘 한 마리만 나온다.</summary>
+        void SpawnHunt(Player p)
         {
-            var m = HuntMob(p); var e = MakeEnemy(m, CampPos(p) + V2.FromAngle(slot * 90 + 45) * (.7f + m.radius * 1.6f)); e.zoneOwner = p; e.slot = slot; e.home = e.pos;
+            var m = HuntMob(p); var e = MakeEnemy(m, CampPos(p)); e.zoneOwner = p; e.home = e.pos;
             e.maxHp = e.hp = m.hp; e.atk = m.atk; e.dir = (p.Home - e.pos).Norm; // 웨이브 스테이지와 난이도 배수는 받지 않음
         }
 
         void TickZones()
         {
-            for (int i = huntQueue.Count - 1; i >= 0; i--) if (huntQueue[i].at <= now) { var q = huntQueue[i]; huntQueue.RemoveAt(i); SpawnHunt(q.owner, q.slot); }
+            for (int i = huntQueue.Count - 1; i >= 0; i--) if (huntQueue[i].at <= now) { var q = huntQueue[i]; huntQueue.RemoveAt(i); SpawnHunt(q.owner); }
             foreach (var p in players)
             {
                 if (p.dead || p.away || now < p.springReady || p.hp >= p.maxHp * .9f || V2.Dist(p.pos, SpringPos(p)) > spec.springRadius) continue;
