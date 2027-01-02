@@ -56,6 +56,12 @@ static class Program
         float hp = bp.maxHp; b.Buy(bp, Slot.Hat); Check(Math.Abs(bp.maxHp / hp - 1.3f) < .01f && Math.Abs(bp.hp - bp.maxHp) < 1, "2등급 모자");
         Check(b.Unlock(bp, 1) && bp.unlocked[1] && !b.Unlock(bp, 1), "스킬 해금"); Check(b.enemies.All(e => e.zoneOwner == bp), "정비 시간에는 본인 구역 몬스터만");
 
+        // 방어력은 한 대의 피해에서 그대로 빠지고, 적어도 1은 들어간다
+        var df = new Match(spec, "보통", new[] { 0 }, 1); var dq = df.players[0]; float guard = df.Defense(dq);
+        Check(Math.Abs(df.Taken(dq, guard + 5) - 5) < .01f && df.Taken(dq, guard) == 1 && df.Taken(dq, guard - 1) == 1 && df.Taken(dq, .4f) == .4f, "방어력만큼 그대로 뺌");
+        for (int i = 0; i < 1500 && dq.taken == 0; i++) { if (i % 30 == 0) df.Attack(dq, df.Nearest(dq.pos, 40)); df.Tick(); } Check(Math.Abs(dq.taken - (spec.hunt[0].atk - guard)) < .01f, "사냥 몬스터 한 대의 피해가 공격력 - 방어력");
+        foreach (var x in spec.chars) Check(spec.hunt[0].atk - x.armor > 1, "첫 몬스터가 " + x.name + "에게도 아픔");
+
         // 본인 구역: 사냥 스테이지, 한 마리, 고정된 자리, 회복 샘
         var h = new Match(spec, "보통", new[] { 0 }, 1); var hp1 = h.players[0]; const int full = 1; Check(h.enemies.Count == full, "늘 한 마리"); Check(h.enemies.All(x => x.maxHp == spec.hunt[0].hp && x.atk == spec.hunt[0].atk), "난이도 배수를 받지 않음");
         var spots = h.enemies.Select(x => x.home).ToList(); hp1.nextAttack = 1e9f; foreach (var x in h.enemies.ToArray()) { x.hp = .01f; h.Hit(hp1, x, 1); } Check(Math.Abs(hp1.silverEarned - full * spec.hunt[0].silver) < .01f, "사냥 실버");
@@ -170,7 +176,7 @@ class Bot
     {
         float skills = 0; for (int k = 0; k < 4; k++) if (p.unlocked[k]) { var row = m.spec.raw["character"][p.ch.name]["skills"][CharDef.Keys[k].ToString()]; skills += row[0].F / 100 / row[1].F * Math.Min(1, row[2].F); }
         float dps = m.AttackPower(p) * m.spec.HuntMult(p.ch.cls, p.tier[0]) * p.ch.selfAmp * (p.ch.basicPerSec * m.AttackSpeed(p) + skills) * m.spec.defBase / (m.spec.defBase + h.def), kill = h.hp / dps + .3f, cycle = kill + m.spec.huntRespawn;
-        float hurt = h.atk / h.interval * .9f * kill * m.spec.defBase / (m.spec.defBase + m.Defense(p)); return (h.silver / cycle, hurt / p.maxHp);
+        float hurt = m.Taken(p, h.atk) / h.interval * .9f * kill; return (h.silver / cycle, hurt / p.maxHp);
     }
 
     void Shop()
